@@ -18,6 +18,12 @@ const SOURCES = [
     pageUrl: "https://laguardia.event.cuny.edu/",
     isFeatured: true, // LaGuardia: only events the college chose to feature
   },
+  {
+    campus: "Hostos",
+    feedUrl: "https://hostos.event.cuny.edu/ical/featured.ics",
+    pageUrl: "https://hostos.event.cuny.edu/",
+    isFeatured: true, // Hostos: only events the college chose to feature
+  },
 ];
 
 // Coursedog categories mapped to the labels from the Civic Feed slide.
