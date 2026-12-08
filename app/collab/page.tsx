@@ -35,6 +35,7 @@ interface CollaborationPost {
         contact_domains: { domains: { domain_name: string } }[];
     };
 }
+
 // One event from /api/cuny-events (public college calendars)
 interface CunyEvent {
     id: string;
@@ -43,6 +44,17 @@ interface CunyEvent {
     campus: string;
     url: string;
     startsAt: string;
+}
+
+// One item from /api/research (CUNY Academic Works)
+interface ResearchItem {
+    id: string;
+    title: string;
+    author: string;
+    campus: string;
+    url: string;
+    publishedAt: string;
+    kind: string;
 }
 
 // --- TOOLTIP COMPONENT FOR PROGRESSIVE DISCLOSURE ---
@@ -88,14 +100,23 @@ useEffect(() => {
         .catch(() => setCunyEvents([])); // if the feeds fail, the section just doesn't show
 }, []);
 
+// Recent civic research from CUNY Academic Works. Read only, comes from app/api/research.
+const [research, setResearch] = useState<ResearchItem[]>([]);
+
+useEffect(() => {
+    fetch("/api/research")
+        .then((res) => res.json())
+        .then((data) => setResearch(data))
+// if the feed fails, the section just doesn't show
+        .catch(() => setResearch([]));
+}, []);
+
 // Group events by college so each one gets its own dropdown
 const eventsByCampus: Record<string, CunyEvent[]> = {};
 for (const ev of cunyEvents) {
     if (!eventsByCampus[ev.campus]) eventsByCampus[ev.campus] = [];
     eventsByCampus[ev.campus].push(ev);
 }
-
-
     // Inspect Profile State
     const [inspectContact, setInspectContact] = useState<ContactProfile | null>(null);
 
@@ -398,6 +419,26 @@ for (const ev of cunyEvents) {
                 </ul>
             </details>
         ))}
+    </div>
+)}
+
+{/* CUNY RESEARCH: read only, from CUNY Academic Works */}
+{research.length > 0 && (
+    <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-8">
+        <h3 className="font-bold text-slate-800 mb-3">New research at CUNY</h3>
+        <ul className="space-y-3">
+            {research.map((r) => (
+                <li key={r.id} className="text-sm">
+                    <a href={r.url} target="_blank" rel="noopener noreferrer"
+                       className="font-medium text-slate-800 hover:underline">
+                        {r.title}
+                    </a>
+                    <div className="text-slate-500">
+                        {r.kind} · {r.author} · {r.campus} · {new Date(r.publishedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                    </div>
+                </li>
+            ))}
+        </ul>
     </div>
 )}
 
