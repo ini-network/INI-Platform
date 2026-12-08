@@ -66,6 +66,9 @@ export default function CollaborationHub() {
     const [typeFilter, setTypeFilter] = useState<"All" | "Need" | "Offer">("All");
     const [focusFilter, setFocusFilter] = useState("All");
 
+    // Civic Feed tabs: CUNY shows the hub, NYC Civic is coming soon.
+    const [side, setSide] = useState<"cuny" | "nyc">("cuny");
+
     // Inspect Profile State
     const [inspectContact, setInspectContact] = useState<ContactProfile | null>(null);
 
@@ -322,6 +325,27 @@ export default function CollaborationHub() {
                             </div>
                         )}
                     </div>
+                        {/* CIVIC FEED TABS */}
+                    <div className="flex bg-slate-100 p-1 rounded-xl w-full md:w-auto mb-6">
+                        <button onClick={() => setSide("cuny")}
+                                className={`flex-1 md:flex-none px-6 py-2 rounded-lg text-sm font-bold transition-all ${side === "cuny" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
+                            CUNY
+                        </button>
+                        <button onClick={() => setSide("nyc")}
+                                className={`flex-1 md:flex-none px-6 py-2 rounded-lg text-sm font-bold transition-all ${side === "nyc" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
+                            NYC Civic
+                        </button>
+                    </div>
+
+                    {/* NYC side is not ready yet */}
+                    {side === "nyc" && (
+                        <div className="text-center p-16 bg-white rounded-3xl border border-slate-200 shadow-sm">
+                            <h3 className="text-xl font-bold text-slate-700 mb-2">NYC civic opportunities are coming soon</h3>
+                        </div>
+                    )}
+
+                    {/* CUNY side: the existing hub. Hidden while NYC Civic is selected. */}
+                    <div className={side === "nyc" ? "hidden" : ""}>
 
                     {/* FILTER BAR */}
                     <div className={`relative transition-all duration-300 ${tourStep === 1 ? 'z-[100] bg-white p-4 rounded-2xl shadow-2xl ring-4 ring-blue-400/50 -mx-4 mb-8' : 'bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-8'} flex flex-wrap gap-4`}>
@@ -464,8 +488,7 @@ export default function CollaborationHub() {
                                 </div>
                             ))}
                         </div>
-                    )}
-                    
+                    )} 
                     {tourStep === 2 && (
                         <div className="absolute top-0 right-0 -mt-4 bg-white rounded-xl shadow-xl p-5 w-80 z-[101] animate-in fade-in slide-in-from-right-4 border border-blue-100">
                             <h3 className="font-bold text-blue-900 mb-2">2. Browse & Connect</h3>
@@ -482,7 +505,7 @@ export default function CollaborationHub() {
                     </div>
                 </div>
             </div>
-
+         </div>
             {/* ==========================================
           CREATE POST MODAL OVERLAY
           ========================================== */}
