@@ -35,6 +35,15 @@ interface CollaborationPost {
         contact_domains: { domains: { domain_name: string } }[];
     };
 }
+// One event from /api/cuny-events (public college calendars)
+interface CunyEvent {
+    id: string;
+    title: string;
+    type: string;
+    campus: string;
+    url: string;
+    startsAt: string;
+}
 
 // --- TOOLTIP COMPONENT FOR PROGRESSIVE DISCLOSURE ---
 const InfoTooltip = ({ text }: { text: string }) => {
@@ -68,6 +77,24 @@ export default function CollaborationHub() {
 
     // Civic Feed tabs: CUNY shows the hub, NYC Civic is coming soon.
     const [side, setSide] = useState<"cuny" | "nyc">("cuny");
+
+    // College events for the CUNY tab. Read only, comes from app/api/cuny-events.
+const [cunyEvents, setCunyEvents] = useState<CunyEvent[]>([]);
+
+useEffect(() => {
+    fetch("/api/cuny-events")
+        .then((res) => res.json())
+        .then((data) => setCunyEvents(data))
+        .catch(() => setCunyEvents([])); // if the feeds fail, the section just doesn't show
+}, []);
+
+// Group events by college so each one gets its own dropdown
+const eventsByCampus: Record<string, CunyEvent[]> = {};
+for (const ev of cunyEvents) {
+    if (!eventsByCampus[ev.campus]) eventsByCampus[ev.campus] = [];
+    eventsByCampus[ev.campus].push(ev);
+}
+
 
     // Inspect Profile State
     const [inspectContact, setInspectContact] = useState<ContactProfile | null>(null);
@@ -346,6 +373,33 @@ export default function CollaborationHub() {
 
                     {/* CUNY side: the existing hub. Hidden while NYC Civic is selected. */}
                     <div className={side === "nyc" ? "hidden" : ""}>
+    
+    {/* CUNY COLLEGE EVENTS: read only, from public college calendars */}
+{cunyEvents.length > 0 && (
+    <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-8">
+        <h3 className="font-bold text-slate-800 mb-3">Upcoming at CUNY colleges</h3>
+        {Object.entries(eventsByCampus).map(([campus, events]) => (
+            <details key={campus} className="mb-2">
+                <summary className="cursor-pointer font-semibold text-slate-700">
+                    {campus} ({events.length})
+                </summary>
+                <ul className="mt-2 space-y-2">
+                    {events.map((ev) => (
+                        <li key={ev.id} className="text-sm">
+                            <a href={ev.url} target="_blank" rel="noopener noreferrer"
+                               className="font-medium text-slate-800 hover:underline">
+                                {ev.title}
+                            </a>
+                            <div className="text-slate-500">
+                                {ev.type} · {new Date(ev.startsAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            </details>
+        ))}
+    </div>
+)}
 
                     {/* FILTER BAR */}
                     <div className={`relative transition-all duration-300 ${tourStep === 1 ? 'z-[100] bg-white p-4 rounded-2xl shadow-2xl ring-4 ring-blue-400/50 -mx-4 mb-8' : 'bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-8'} flex flex-wrap gap-4`}>
