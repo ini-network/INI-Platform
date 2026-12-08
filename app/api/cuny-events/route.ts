@@ -44,6 +44,8 @@ type CunyEvent = {
 
 export async function GET() {
   const events: CunyEvent[] = [];
+  // Some colleges post the same event more than once (same title, same time). Keep just one.
+const seen = new Set<string>();
 
   for (const src of SOURCES) {
     const data = await ical.async.fromURL(src.feedUrl);
@@ -59,6 +61,11 @@ export async function GET() {
 
       // Skip events that don't fit the slide categories
       if (!type) continue;
+
+      // Skip exact duplicates
+      const key = `${item.summary}|${item.start}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
 
       events.push({
         id: item.uid,
