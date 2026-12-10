@@ -50,12 +50,32 @@ type CunyEvent = {
   description: string;
 };
 
+// The iCal feed has no link per event, but the XML version of the same feed does
+// (".../events/<groupId>/<uid>"). We read it once per college and map each uid to its link.
+async function getEventLinks(feedUrl: string): Promise<Record<string, string>> {
+  const xmlUrl = feedUrl.replace("/ical/", "/xml/").replace(".ics", "");
+  const base = new URL(feedUrl).origin; // e.g. https://citytech.event.cuny.edu
+  const links: Record<string, string> = {};
+
+  try {
+    const xml = await fetch(xmlUrl).then((res) => res.text());
+    for (const match of xml.matchAll(/events\/([A-Za-z0-9]+)\/([A-Za-z0-9]+)/g)) {
+      links[match[2]] = `${base}/events/${match[1]}/${match[2]}`;
+    }
+  } catch {
+    // If the XML fails we fall back to the college's events page
+  }
+
+  return links;
+}
+
 export async function GET() {
   const events: CunyEvent[] = [];
   // Some colleges post the same event more than once (same title, same time). Keep just one.
 const seen = new Set<string>();
 
   for (const src of SOURCES) {
+    const links = await getEventLinks(src.feedUrl);
     const data = await ical.async.fromURL(src.feedUrl);
 
     for (const item of Object.values(data)) {
@@ -80,7 +100,7 @@ const seen = new Set<string>();
         title: String(item.summary),
         type,
         campus: src.campus,
-        url: src.pageUrl,
+        url: links[item.uid] ?? src.pageUrl, // event's own page, or the college's list if we can't find it
         startsAt: item.start,
         description: shortText(item.description),
       });
