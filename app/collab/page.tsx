@@ -122,7 +122,9 @@ export default function CollaborationHub() {
     const [feedFilter, setFeedFilter] = useState<"All" | "Events" | "Research">("All");
     const [visibleCount, setVisibleCount] = useState(20);
     // The card that's open right now (only one at a time)
-const [openId, setOpenId] = useState<string | null>(null);
+    const [openId, setOpenId] = useState<string | null>(null);
+    // AI summaries we already got, by card. "loading" while we wait for one.
+    const [insights, setInsights] = useState<Record<string, string>>({});
 
     useEffect(() => {
         fetch("/api/research")
@@ -155,6 +157,26 @@ const [openId, setOpenId] = useState<string | null>(null);
         .sort((a, b) =>
             Math.abs(new Date(a.date).getTime() - now) - Math.abs(new Date(b.date).getTime() - now)
         );
+    // Open or close a card. The first time a card opens we ask the AI for a short summary.
+const toggleCard = (item: FeedItem, key: string) => {
+    if (openId === key) {
+        setOpenId(null);
+        return;
+    }
+    setOpenId(key);
+
+    if (insights[key] !== undefined) return; // already asked for this card
+
+    setInsights((prev) => ({ ...prev, [key]: "loading" }));
+    fetch("/api/insight", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: item.title, kind: item.detail, campus: item.campus, description: item.description }),
+    })
+        .then((res) => res.json())
+        .then((data) => setInsights((prev) => ({ ...prev, [key]: data.insight })))
+        .catch(() => setInsights((prev) => ({ ...prev, [key]: "" })));
+};
     // Inspect Profile State
     const [inspectContact, setInspectContact] = useState<ContactProfile | null>(null);
 
@@ -457,7 +479,7 @@ const [openId, setOpenId] = useState<string | null>(null);
 
                 return (
                     <div key={key}
-                         onClick={() => setOpenId(isOpen ? null : key)}
+                              onClick={() => toggleCard(item, key)}
                          className="bg-white border border-slate-200 rounded-xl p-3 cursor-pointer hover:border-slate-300 transition-colors">
                         <div className="flex items-center gap-3">
                             {/* Events get a date tile, research gets the college initials */}
@@ -487,9 +509,16 @@ const [openId, setOpenId] = useState<string | null>(null);
                                 {item.location && (
                                  <p className="text-sm font-medium text-slate-700 mb-1">📍 {item.location}</p>
                              )}
-                                {item.description && (
+                                {insights[key] === "loading" ? (
+                                    <p className="text-sm text-slate-400 mb-3">Writing a quick summary…</p>
+                                ) : insights[key] ? (
+                                    <div className="mb-3">
+                                        <p className="text-sm text-slate-700">{insights[key]}</p>
+                                        <p className="text-[11px] text-slate-400 mt-1">AI summary</p>
+                                    </div>
+                                ) : item.description ? (
                                     <p className="text-sm text-slate-600 mb-3">{item.description}</p>
-                                )}
+                                ) : null}
                                 <a href={item.url} target="_blank" rel="noopener noreferrer"
                                    onClick={(e) => e.stopPropagation()}
                                    className="inline-block text-sm font-bold text-blue-600 hover:underline">
