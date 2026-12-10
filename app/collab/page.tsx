@@ -57,6 +57,17 @@ interface ResearchItem {
     kind: string;
 }
 
+// One card in the CUNY feed. Events and research share this shape so they can live in one list.
+interface FeedItem {
+    id: string;
+    source: "Events" | "Research";
+    label: string; // e.g. Workshops, Student research
+    title: string;
+    meta: string;  // where, and who for research
+    date: string;
+    url: string;
+}
+
 // --- TOOLTIP COMPONENT FOR PROGRESSIVE DISCLOSURE ---
 const InfoTooltip = ({ text }: { text: string }) => {
     return (
@@ -91,32 +102,48 @@ export default function CollaborationHub() {
     const [side, setSide] = useState<"cuny" | "nyc">("cuny");
 
     // College events for the CUNY tab. Read only, comes from app/api/cuny-events.
-const [cunyEvents, setCunyEvents] = useState<CunyEvent[]>([]);
+    const [cunyEvents, setCunyEvents] = useState<CunyEvent[]>([]);
 
-useEffect(() => {
-    fetch("/api/cuny-events")
-        .then((res) => res.json())
-        .then((data) => setCunyEvents(data))
-        .catch(() => setCunyEvents([])); // if the feeds fail, the section just doesn't show
-}, []);
+    useEffect(() => {
+        fetch("/api/cuny-events")
+            .then((res) => res.json())
+            .then((data) => setCunyEvents(data))
+            .catch(() => setCunyEvents([])); // if the feeds fail, the section just doesn't show
+    }, []);
 
-// Recent civic research from CUNY Academic Works. Read only, comes from app/api/research.
-const [research, setResearch] = useState<ResearchItem[]>([]);
+    // Recent civic research from CUNY Academic Works. Read only, comes from app/api/research.
+    const [research, setResearch] = useState<ResearchItem[]>([]);
+    // Which chip is selected, and how many cards to show before "Show more"
+    const [feedFilter, setFeedFilter] = useState<"All" | "Events" | "Research">("All");
+    const [visibleCount, setVisibleCount] = useState(20);
 
-useEffect(() => {
-    fetch("/api/research")
-        .then((res) => res.json())
-        .then((data) => setResearch(data))
-// if the feed fails, the section just doesn't show
-        .catch(() => setResearch([]));
-}, []);
+    useEffect(() => {
+        fetch("/api/research")
+            .then((res) => res.json())
+            .then((data) => setResearch(data))
+            // if the feed fails, the section just doesn't show
+            .catch(() => setResearch([]));
+    }, []);
 
-// Group events by college so each one gets its own dropdown
-const eventsByCampus: Record<string, CunyEvent[]> = {};
-for (const ev of cunyEvents) {
-    if (!eventsByCampus[ev.campus]) eventsByCampus[ev.campus] = [];
-    eventsByCampus[ev.campus].push(ev);
-}
+    // Events and research mixed into one feed
+    const now = Date.now();
+
+    const feedItems: FeedItem[] = [
+        ...cunyEvents.map((ev) => ({
+            id: ev.id, source: "Events" as const, label: ev.type,
+            title: ev.title, meta: ev.campus, date: ev.startsAt, url: ev.url,
+        })),
+        ...research.map((r) => ({
+            id: r.id, source: "Research" as const, label: r.kind,
+            title: r.title, meta: `${r.author} · ${r.campus}`, date: r.publishedAt, url: r.url,
+        })),
+    ]
+        // All shows everything, otherwise only the selected source
+        .filter((item) => feedFilter === "All" || item.source === feedFilter)
+        // Closest to today first, in either direction: tomorrow's event and yesterday's paper both go on top
+        .sort((a, b) =>
+            Math.abs(new Date(a.date).getTime() - now) - Math.abs(new Date(b.date).getTime() - now)
+        );
     // Inspect Profile State
     const [inspectContact, setInspectContact] = useState<ContactProfile | null>(null);
 
@@ -395,52 +422,48 @@ for (const ev of cunyEvents) {
                     {/* CUNY side: the existing hub. Hidden while NYC Civic is selected. */}
                     <div className={side === "nyc" ? "hidden" : ""}>
     
-    {/* CUNY COLLEGE EVENTS: read only, from public college calendars */}
-{cunyEvents.length > 0 && (
-    <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-8">
-        <h3 className="font-bold text-slate-800 mb-3">Upcoming at CUNY colleges</h3>
-        {Object.entries(eventsByCampus).map(([campus, events]) => (
-            <details key={campus} className="mb-2">
-                <summary className="cursor-pointer font-semibold text-slate-700">
-                    {campus} ({events.length})
-                </summary>
-                <ul className="mt-2 space-y-2">
-                    {events.map((ev) => (
-                        <li key={ev.id} className="text-sm">
-                            <a href={ev.url} target="_blank" rel="noopener noreferrer"
-                               className="font-medium text-slate-800 hover:underline">
-                                {ev.title}
-                            </a>
-                            <div className="text-slate-500">
-                                {ev.type} · {new Date(ev.startsAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-                            </div>
-                        </li>
-                    ))}
-                </ul>
-            </details>
-        ))}
-    </div>
-)}
+    
+                        {/* CUNY FEED: college events and research in one list. Read only. */}
+                        {(cunyEvents.length > 0 || research.length > 0) && (
+                            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-8">
 
-{/* CUNY RESEARCH: read only, from CUNY Academic Works */}
-{research.length > 0 && (
-    <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-8">
-        <h3 className="font-bold text-slate-800 mb-3">New research at CUNY</h3>
-        <ul className="space-y-3">
-            {research.map((r) => (
-                <li key={r.id} className="text-sm">
-                    <a href={r.url} target="_blank" rel="noopener noreferrer"
-                       className="font-medium text-slate-800 hover:underline">
-                        {r.title}
-                    </a>
-                    <div className="text-slate-500">
-                        {r.kind} · {r.author} · {r.campus} · {new Date(r.publishedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                    </div>
-                </li>
-            ))}
-        </ul>
-    </div>
-)}
+                                {/* Chips to filter the feed */}
+                                <div className="flex gap-2 mb-4">
+                                    {(["All", "Events", "Research"] as const).map((chip) => (
+                                        <button key={chip}
+                                            onClick={() => { setFeedFilter(chip); setVisibleCount(20); }}
+                                            className={`px-4 py-1.5 rounded-full text-sm font-bold transition-all ${feedFilter === chip ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-500 hover:text-slate-700"}`}>
+                                            {chip}
+                                        </button>
+                                    ))}
+                                </div>
+
+                                <ul className="divide-y divide-slate-100">
+                                    {feedItems.slice(0, visibleCount).map((item) => (
+                                        <li key={`${item.source}-${item.id}`} className="py-3">
+                                            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600">{item.label}</span>
+                                            <a href={item.url} target="_blank" rel="noopener noreferrer"
+                                                className="block font-medium text-slate-800 hover:underline">
+                                                {item.title}
+                                            </a>
+                                            <div className="text-sm text-slate-500">
+                                                {item.meta} · {item.source === "Events"
+                                                    ? new Date(item.date).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+                                                    : new Date(item.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+
+                                {/* Show more instead of dumping 100+ items at once */}
+                                {visibleCount < feedItems.length && (
+                                    <button onClick={() => setVisibleCount(visibleCount + 20)}
+                                        className="mt-3 text-sm font-bold text-blue-600 hover:underline">
+                                        Show more
+                                    </button>
+                                )}
+                            </div>
+                        )}
 
                     {/* FILTER BAR */}
                     <div className={`relative transition-all duration-300 ${tourStep === 1 ? 'z-[100] bg-white p-4 rounded-2xl shadow-2xl ring-4 ring-blue-400/50 -mx-4 mb-8' : 'bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-8'} flex flex-wrap gap-4`}>
