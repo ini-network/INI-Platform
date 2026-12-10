@@ -1,6 +1,7 @@
 // Reads public CUNY college calendars (Coursedog iCal feeds) and returns upcoming events as JSON.
 // Read only: nothing is saved to the database.
 import ical from "node-ical";
+import { shortText } from "@/lib/shortText";
 
 // Colleges we pull from. Featured feeds are already curated, so we keep every event.
 // feedUrl and pageUrl: copy them from scripts/import-feeds.mts in ini-livefeed.
@@ -46,6 +47,7 @@ type CunyEvent = {
   campus: string;
   url: string;
   startsAt: Date;
+  description: string;
 };
 
 export async function GET() {
@@ -80,6 +82,7 @@ const seen = new Set<string>();
         campus: src.campus,
         url: src.pageUrl,
         startsAt: item.start,
+        description: shortText(item.description),
       });
     }
   }

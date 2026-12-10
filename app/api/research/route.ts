@@ -1,6 +1,7 @@
 // Recent research from CUNY Academic Works (public RSS), filtered to civic topics.
 // Read only: nothing is saved to the database.
 import Parser from "rss-parser";
+import { shortText } from "@/lib/shortText";
 
 const FEED_URL = "https://academicworks.cuny.edu/recent.rss";
 
@@ -33,6 +34,7 @@ type ResearchItem = {
   url: string;
   publishedAt: string;
   kind: string;
+  description: string;
 };
 
 export async function GET() {
@@ -61,8 +63,9 @@ export async function GET() {
       author: item.author ?? "",
       campus: PREFIX_TO_CAMPUS[prefix] ?? "CUNY", // unknown prefix: just say CUNY
       url: item.link ?? "",
-            publishedAt: item.isoDate ?? "",
+      publishedAt: item.isoDate ?? "",
       kind,
+    description: shortText(item.contentSnippet),
     });
   }
   return Response.json(items);
