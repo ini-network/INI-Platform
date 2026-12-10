@@ -71,6 +71,7 @@ interface FeedItem {
     url: string;
     description: string; // only shown after a tap
     location: string; // only for events, not research
+    type: string;
 }
 
 // --- TOOLTIP COMPONENT FOR PROGRESSIVE DISCLOSURE ---
@@ -103,8 +104,8 @@ export default function CollaborationHub() {
     const [typeFilter, setTypeFilter] = useState<"All" | "Need" | "Offer">("All");
     const [focusFilter, setFocusFilter] = useState("All");
 
-    // Civic Feed tabs: CUNY shows the hub, NYC Civic is coming soon.
-    const [side, setSide] = useState<"cuny" | "nyc">("cuny");
+    // Hub tabs: CUNY feed, Board (community posts) and NYC Civic (coming soon)
+    const [side, setSide] = useState<"cuny" | "board" | "nyc">("cuny");
 
     // College events for the CUNY tab. Read only, comes from app/api/cuny-events.
     const [cunyEvents, setCunyEvents] = useState<CunyEvent[]>([]);
@@ -125,6 +126,11 @@ export default function CollaborationHub() {
     const [openId, setOpenId] = useState<string | null>(null);
     // AI summaries we already got, by card. "loading" while we wait for one.
     const [insights, setInsights] = useState<Record<string, string>>({});
+    // search text, and which colleges and types are checked
+    const [search, setSearch] = useState("");
+    const [pickedCampuses, setPickedCampuses] = useState<string[]>([]);
+    const [pickedTypes, setPickedTypes] = useState<string[]>([]);
+
 
     useEffect(() => {
         fetch("/api/research")
@@ -134,29 +140,49 @@ export default function CollaborationHub() {
             .catch(() => setResearch([]));
     }, []);
 
-    // Events and research mixed into one feed
-    const now = Date.now();
+    // Events and research mixed into one list, before any filter
+const now = Date.now();
 
-    const feedItems: FeedItem[] = [
-            ...cunyEvents.map((ev) => ({
-        id: ev.id, source: "Events" as const, title: ev.title, campus: ev.campus,
+const allItems: FeedItem[] = [
+    ...cunyEvents.map((ev) => ({
+        id: ev.id, source: "Events" as const, title: ev.title, campus: ev.campus, type: ev.type,
         detail: `${new Date(ev.startsAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} · ${ev.type}`,
-        date: ev.startsAt, url: ev.url, description: ev.description,
-        location: ev.location,
+        date: ev.startsAt, url: ev.url, description: ev.description, location: ev.location,
     })),
     ...research.map((r) => ({
-        id: r.id, source: "Research" as const, title: r.title, campus: r.campus,
+        id: r.id, source: "Research" as const, title: r.title, campus: r.campus, type: r.kind,
         detail: `${r.kind} · ${r.author}`,
-        date: r.publishedAt, url: r.url, description: r.description,
-        location: "", // research items don't have a location
+        date: r.publishedAt, url: r.url, description: r.description, location: "",
     })),
-    ]
-        // All shows everything, otherwise only the selected source
-        .filter((item) => feedFilter === "All" || item.source === feedFilter)
-        // Closest to today first, in either direction: tomorrow's event and yesterday's paper both go on top
-        .sort((a, b) =>
-            Math.abs(new Date(a.date).getTime() - now) - Math.abs(new Date(b.date).getTime() - now)
-        );
+];
+
+// How many items each college or type has, e.g. { "City Tech": 81 }. Shown next to each checkbox.
+const countBy = (field: "campus" | "type") => {
+    const counts: Record<string, number> = {};
+    for (const item of allItems) counts[item[field]] = (counts[item[field]] ?? 0) + 1;
+    return counts;
+};
+const campusCounts = countBy("campus");
+const typeCounts = countBy("type");
+
+// What's actually shown: an item has to pass every filter
+const query = search.trim().toLowerCase();
+
+const feedItems = allItems
+    .filter((item) => feedFilter === "All" || item.source === feedFilter)
+    .filter((item) => pickedCampuses.length === 0 || pickedCampuses.includes(item.campus))
+    .filter((item) => pickedTypes.length === 0 || pickedTypes.includes(item.type))
+    .filter((item) => query === "" || `${item.title} ${item.description}`.toLowerCase().includes(query))
+    // Closest to today first, in either direction: tomorrow's event and yesterday's paper both go on top
+    .sort((a, b) =>
+        Math.abs(new Date(a.date).getTime() - now) - Math.abs(new Date(b.date).getTime() - now)
+    );
+
+// Check or uncheck a value in one of the filter lists
+const togglePick = (list: string[], setList: (v: string[]) => void, value: string) => {
+    setList(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
+    setVisibleCount(20); // start from the top when filters change
+};
     // Open or close a card. The first time a card opens we ask the AI for a short summary.
 const toggleCard = (item: FeedItem, key: string) => {
     if (openId === key) {
@@ -235,7 +261,10 @@ const toggleCard = (item: FeedItem, key: string) => {
         }
     }, []);
 
-    const startTour = () => setTourStep(1);
+    const startTour = () => {
+        setSide("board"); // the tour walks through the posts, which live in the Board tab
+        setTourStep(1);
+    };
     const endTour = () => {
         setTourStep(-1);
         localStorage.setItem("hasSeenCollabTutorial", "true");
@@ -433,16 +462,22 @@ const toggleCard = (item: FeedItem, key: string) => {
                             </div>
                         )}
                     </div>
-                        {/* CIVIC FEED TABS */}
-                    <div className="flex bg-slate-100 p-1 rounded-xl w-full md:w-auto mb-6">
-                        <button onClick={() => setSide("cuny")}
-                                className={`flex-1 md:flex-none px-6 py-2 rounded-lg text-sm font-bold transition-all ${side === "cuny" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
-                            CUNY
-                        </button>
-                        <button onClick={() => setSide("nyc")}
-                                className={`flex-1 md:flex-none px-6 py-2 rounded-lg text-sm font-bold transition-all ${side === "nyc" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
-                            NYC Civic
-                        </button>
+                    {/* HUB TABS: the three sides of the hub */}
+                    <div className="flex justify-center mb-8">
+                        <div className="inline-flex bg-slate-100 p-1.5 rounded-2xl gap-1">
+                            {([
+                                { id: "cuny", label: "CUNY", icon: "🎓" },
+                                { id: "board", label: "Board", icon: "🤝" },
+                                { id: "nyc", label: "NYC Civic", icon: "🗽" },
+                            ] as const).map((tab) => (
+                                <button key={tab.id}
+                                    onClick={() => setSide(tab.id)}
+                                    className={`flex items-center gap-2 px-6 py-3 rounded-xl text-base font-bold transition-all ${side === tab.id ? "bg-blue-600 text-white shadow-md" : "text-slate-500 hover:text-slate-800 hover:bg-white"}`}>
+                                    <span>{tab.icon}</span>
+                                    {tab.label}
+                                </button>
+                            ))}
+                        </div>
                     </div>
 
                     {/* NYC side is not ready yet */}
@@ -452,94 +487,160 @@ const toggleCard = (item: FeedItem, key: string) => {
                         </div>
                     )}
 
-                    {/* CUNY side: the existing hub. Hidden while NYC Civic is selected. */}
-                    <div className={side === "nyc" ? "hidden" : ""}>
+                    {/* CUNY side: college events and research. */}
+                    <div className={side === "cuny" ? "" : "hidden"}>
     
     
                         {/* CUNY FEED: college events and research in one list. Read only. */}
                         {(cunyEvents.length > 0 || research.length > 0) && (
-                            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-8">
+                            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-8 grid md:grid-cols-[220px_1fr] gap-6">
 
-                                {/* Chips to filter the feed */}
-                                <div className="flex gap-2 mb-4">
-                                    {(["All", "Events", "Research"] as const).map((chip) => (
-                                        <button key={chip}
-                                            onClick={() => { setFeedFilter(chip); setVisibleCount(20); }}
-                                            className={`px-4 py-1.5 rounded-full text-sm font-bold transition-all ${feedFilter === chip ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-500 hover:text-slate-700"}`}>
-                                            {chip}
-                                        </button>
-                                    ))}
-                                </div>
+                                {/* On phones this sits on top of the list. */}
+                                <aside className="text-sm">
+                                    <input
+                                        value={search}
+                                        onChange={(e) => { setSearch(e.target.value); setVisibleCount(20); }}
+                                        placeholder="Search"
+                                        className="w-full border border-slate-200 rounded-lg px-3 py-2 mb-4 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
 
-                                        <div className="space-y-2">
-            {feedItems.slice(0, visibleCount).map((item) => {
-                const key = `${item.source}-${item.id}`;
-                const isOpen = openId === key;
-                const d = new Date(item.date);
-
-                return (
-                    <div key={key}
-                              onClick={() => toggleCard(item, key)}
-                         className="bg-white border border-slate-200 rounded-xl p-3 cursor-pointer hover:border-slate-300 transition-colors">
-                        <div className="flex items-center gap-3">
-                            {/* Events get a date tile, research gets the college initials */}
-                            {item.source === "Events" ? (
-                                <div className="w-12 shrink-0 text-center rounded-lg bg-blue-50 py-1">
-                                    <div className="text-[11px] text-blue-600">{d.toLocaleDateString("en-US", { month: "short" })}</div>
-                                    <div className="text-lg font-bold text-blue-900 leading-none">{d.getDate()}</div>
-                                </div>
-                            ) : (
-                                <div className="w-12 h-12 shrink-0 rounded-full bg-violet-50 flex items-center justify-center text-sm font-bold text-violet-800">
-                                    {item.campus.split(" ").map((w) => w[0]).join("").slice(0, 2)}
-                                </div>
-                            )}
-
-                            <div className="flex-1 min-w-0">
-                                <div className={`font-semibold text-slate-800 ${isOpen ? "" : "truncate"}`}>{item.title}</div>
-                                <div className="text-sm text-slate-500 truncate">{item.detail}</div>
-                            </div>
-
-                            <span className="shrink-0 text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">{item.campus}</span>
-                            <span className="shrink-0 text-slate-400 text-xs">{isOpen ? "▲" : "▼"}</span>
-                        </div>
-
-                        {/* Details only show after a tap */}
-                        {isOpen && (
-                            <div className="mt-3 pt-3 border-t border-slate-100 pl-[60px]">
-                                {item.location && (
-                                 <p className="text-sm font-medium text-slate-700 mb-1">📍 {item.location}</p>
-                             )}
-                                {insights[key] === "loading" ? (
-                                    <p className="text-sm text-slate-400 mb-3">Writing a quick summary…</p>
-                                ) : insights[key] ? (
-                                    <div className="mb-3">
-                                        <p className="text-sm text-slate-700">{insights[key]}</p>
-                                        <p className="text-[11px] text-slate-400 mt-1">AI summary</p>
+                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Show</p>
+                                    <div className="flex flex-wrap gap-2 mb-5">
+                                        {(["All", "Events", "Research"] as const).map((chip) => (
+                                            <button key={chip}
+                                                onClick={() => { setFeedFilter(chip); setVisibleCount(20); }}
+                                                className={`px-3 py-1 rounded-full font-bold transition-all ${feedFilter === chip ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-500 hover:text-slate-700"}`}>
+                                                {chip}
+                                            </button>
+                                        ))}
                                     </div>
-                                ) : item.description ? (
-                                    <p className="text-sm text-slate-600 mb-3">{item.description}</p>
-                                ) : null}
-                                <a href={item.url} target="_blank" rel="noopener noreferrer"
-                                   onClick={(e) => e.stopPropagation()}
-                                   className="inline-block text-sm font-bold text-blue-600 hover:underline">
-                                    {item.source === "Events" ? "Open event" : "Read research"} ↗
-                                </a>
-                            </div>
-                        )}
-                    </div>
-                );
-            })}
-        </div>
 
-                                {/* Show more instead of dumping 100+ items at once */}
-                                {visibleCount < feedItems.length && (
-                                    <button onClick={() => setVisibleCount(visibleCount + 20)}
-                                        className="mt-3 text-sm font-bold text-blue-600 hover:underline">
-                                        Show more
-                                    </button>
-                                )}
+                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">College</p>
+                                    <div className="space-y-1 mb-5">
+                                        {Object.entries(campusCounts)
+                                            .sort((a, b) => b[1] - a[1]) // biggest first, like YC
+                                            .map(([campus, count]) => (
+                                                <label key={campus} className="flex items-center justify-between gap-2 cursor-pointer">
+                                                    <span className="flex items-center gap-2">
+                                                        <input type="checkbox"
+                                                            checked={pickedCampuses.includes(campus)}
+                                                            onChange={() => togglePick(pickedCampuses, setPickedCampuses, campus)} />
+                                                        {campus}
+                                                    </span>
+                                                    <span className="text-slate-400">{count}</span>
+                                                </label>
+                                            ))}
+                                    </div>
+
+                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Type</p>
+                                    <div className="space-y-1 mb-5">
+                                        {Object.entries(typeCounts)
+                                            .sort((a, b) => b[1] - a[1])
+                                            .map(([type, count]) => (
+                                                <label key={type} className="flex items-center justify-between gap-2 cursor-pointer">
+                                                    <span className="flex items-center gap-2">
+                                                        <input type="checkbox"
+                                                            checked={pickedTypes.includes(type)}
+                                                            onChange={() => togglePick(pickedTypes, setPickedTypes, type)} />
+                                                        {type}
+                                                    </span>
+                                                    <span className="text-slate-400">{count}</span>
+                                                </label>
+                                            ))}
+                                    </div>
+
+                                    {/* Only shows up when something is filtered */}
+                                    {(pickedCampuses.length > 0 || pickedTypes.length > 0 || search !== "" || feedFilter !== "All") && (
+                                        <button onClick={() => { setPickedCampuses([]); setPickedTypes([]); setSearch(""); setFeedFilter("All"); setVisibleCount(20); }}
+                                            className="text-blue-600 font-bold hover:underline">
+                                            Clear filters
+                                        </button>
+                                    )}
+                                </aside>
+
+                                {/* RIGHT: the cards */}
+                                <div className="min-w-0">
+                                    <p className="text-sm text-slate-500 mb-3">Showing {feedItems.length} of {allItems.length}</p>
+
+                                    <div className="space-y-2">
+                                        {feedItems.slice(0, visibleCount).map((item) => {
+                                            const key = `${item.source}-${item.id}`;
+                                            const isOpen = openId === key;
+                                            const d = new Date(item.date);
+
+                                            return (
+                                                <div key={key}
+                                                    onClick={() => toggleCard(item, key)}
+                                                    className="bg-white border border-slate-200 rounded-xl p-3 cursor-pointer hover:border-slate-300 transition-colors">
+                                                    <div className="flex items-center gap-3">
+                                                        {/* Events get a date tile, research gets the college initials */}
+                                                        {item.source === "Events" ? (
+                                                            <div className="w-12 shrink-0 text-center rounded-lg bg-blue-50 py-1">
+                                                                <div className="text-[11px] text-blue-600">{d.toLocaleDateString("en-US", { month: "short" })}</div>
+                                                                <div className="text-lg font-bold text-blue-900 leading-none">{d.getDate()}</div>
+                                                            </div>
+                                                        ) : (
+                                                            <div className="w-12 h-12 shrink-0 rounded-full bg-violet-50 flex items-center justify-center text-sm font-bold text-violet-800">
+                                                                {item.campus.split(" ").map((w) => w[0]).join("").slice(0, 2)}
+                                                            </div>
+                                                        )}
+
+                                                        <div className="flex-1 min-w-0">
+                                                            <div className={`font-semibold text-slate-800 ${isOpen ? "" : "truncate"}`}>{item.title}</div>
+                                                            <div className="text-sm text-slate-500 truncate">{item.detail}</div>
+                                                        </div>
+
+                                                        <span className="shrink-0 text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">{item.campus}</span>
+                                                        <span className="shrink-0 text-slate-400 text-xs">{isOpen ? "▲" : "▼"}</span>
+                                                    </div>
+
+                                                    {/* Details only show after a tap */}
+                                                    {isOpen && (
+                                                        <div className="mt-3 pt-3 border-t border-slate-100 pl-[60px]">
+                                                            {item.location && (
+                                                                <p className="text-sm font-medium text-slate-700 mb-1">📍 {item.location}</p>
+                                                            )}
+                                                            {insights[key] === "loading" ? (
+                                                                <p className="text-sm text-slate-400 mb-3">Writing a quick summary…</p>
+                                                            ) : insights[key] ? (
+                                                                <div className="mb-3">
+                                                                    <p className="text-sm text-slate-700">{insights[key]}</p>
+                                                                    <p className="text-[11px] text-slate-400 mt-1">AI summary</p>
+                                                                </div>
+                                                            ) : item.description ? (
+                                                                <p className="text-sm text-slate-600 mb-3">{item.description}</p>
+                                                            ) : null}
+                                                            <a href={item.url} target="_blank" rel="noopener noreferrer"
+                                                                onClick={(e) => e.stopPropagation()}
+                                                                className="inline-block text-sm font-bold text-blue-600 hover:underline">
+                                                                {item.source === "Events" ? "Open event" : "Read research"} ↗
+                                                            </a>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+
+                                        {/* Nothing matches the filters */}
+                                        {feedItems.length === 0 && (
+                                            <p className="text-sm text-slate-500 py-8 text-center">Nothing matches these filters.</p>
+                                        )}
+                                    </div>
+
+                                    {/* Show more */}
+                                    {visibleCount < feedItems.length && (
+                                        <button onClick={() => setVisibleCount(visibleCount + 20)}
+                                            className="mt-3 text-sm font-bold text-blue-600 hover:underline">
+                                            Show more
+                                        </button>
+                                    )}
+                                </div>
                             </div>
                         )}
+                       </div>
+
+                    {/* BOARD: community posts (Need / Offer). The original hub, now in its own tab. */}
+                    <div className={side === "board" ? "" : "hidden"}> 
 
                     {/* FILTER BAR */}
                     <div className={`relative transition-all duration-300 ${tourStep === 1 ? 'z-[100] bg-white p-4 rounded-2xl shadow-2xl ring-4 ring-blue-400/50 -mx-4 mb-8' : 'bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-8'} flex flex-wrap gap-4`}>
