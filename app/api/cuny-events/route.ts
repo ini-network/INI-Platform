@@ -25,6 +25,24 @@ const SOURCES = [
     pageUrl: "https://hostos.event.cuny.edu/",
     isFeatured: true, // Hostos: only events the college chose to feature
   },
+    {
+    campus: "Baruch",
+    feedUrl: "https://baruch.event.cuny.edu/ical/featured.ics",
+    pageUrl: "https://baruch.event.cuny.edu/",
+    isFeatured: true,
+  },
+  {
+    campus: "York",
+    feedUrl: "https://york.event.cuny.edu/ical/featured.ics",
+    pageUrl: "https://york.event.cuny.edu/",
+    isFeatured: true,
+  },
+  {
+    campus: "Queens College",
+    feedUrl: "https://qc.event.cuny.edu/ical/featured.ics",
+    pageUrl: "https://qc.event.cuny.edu/",
+    isFeatured: true,
+  },
 ];
 
 // Coursedog categories mapped to the labels from the Civic Feed slide.
