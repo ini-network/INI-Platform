@@ -45,6 +45,7 @@ interface CunyEvent {
     url: string;
     startsAt: string;
     description: string;
+    location: string;
 }
 
 // One item from /api/research (CUNY Academic Works)
@@ -69,6 +70,7 @@ interface FeedItem {
     date: string;
     url: string;
     description: string; // only shown after a tap
+    location: string; // only for events, not research
 }
 
 // --- TOOLTIP COMPONENT FOR PROGRESSIVE DISCLOSURE ---
@@ -138,11 +140,13 @@ const [openId, setOpenId] = useState<string | null>(null);
         id: ev.id, source: "Events" as const, title: ev.title, campus: ev.campus,
         detail: `${new Date(ev.startsAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} · ${ev.type}`,
         date: ev.startsAt, url: ev.url, description: ev.description,
+        location: ev.location,
     })),
     ...research.map((r) => ({
         id: r.id, source: "Research" as const, title: r.title, campus: r.campus,
         detail: `${r.kind} · ${r.author}`,
         date: r.publishedAt, url: r.url, description: r.description,
+        location: "", // research items don't have a location
     })),
     ]
         // All shows everything, otherwise only the selected source
@@ -479,7 +483,10 @@ const [openId, setOpenId] = useState<string | null>(null);
 
                         {/* Details only show after a tap */}
                         {isOpen && (
-                            <div className="mt-3 pt-3 border-t border-slate-100">
+                            <div className="mt-3 pt-3 border-t border-slate-100 pl-[60px]">
+                                {item.location && (
+                                 <p className="text-sm font-medium text-slate-700 mb-1">📍 {item.location}</p>
+                             )}
                                 {item.description && (
                                     <p className="text-sm text-slate-600 mb-3">{item.description}</p>
                                 )}

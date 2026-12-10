@@ -48,6 +48,7 @@ type CunyEvent = {
   url: string;
   startsAt: Date;
   description: string;
+  location: string;
 };
 
 // The iCal feed has no link per event, but the XML version of the same feed does
@@ -103,10 +104,10 @@ const seen = new Set<string>();
         url: links[item.uid] ?? src.pageUrl, // event's own page, or the college's list if we can't find it
         startsAt: item.start,
         description: shortText(item.description),
+        location: shortText(item.location, 80).replace(/^[A-Z0-9]+ - /, ""),
       });
-    }
   }
-
+ }
   // Soonest events first
   events.sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
 
