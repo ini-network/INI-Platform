@@ -130,6 +130,8 @@ export default function CollaborationHub() {
     const [search, setSearch] = useState("");
     const [pickedCampuses, setPickedCampuses] = useState<string[]>([]);
     const [pickedTypes, setPickedTypes] = useState<string[]>([]);
+    // Which time section is showing all its cards ("See all"). Only one at a time.
+    const [openSection, setOpenSection] = useState<string | null>(null);
 
 
     useEffect(() => {
@@ -177,6 +179,22 @@ const feedItems = allItems
     .sort((a, b) =>
         Math.abs(new Date(a.date).getTime() - now) - Math.abs(new Date(b.date).getTime() - now)
     );
+// Time sections for the default view: what's on today, this week, later, and new research
+const SECTIONS = ["Today", "This week", "Coming up", "New research"];
+const DAY = 24 * 60 * 60 * 1000;
+const startOfToday = new Date();
+startOfToday.setHours(0, 0, 0, 0);
+
+const sectionOf = (item: FeedItem) => {
+    if (item.source === "Research") return "New research";
+    const t = new Date(item.date).getTime();
+    if (t < startOfToday.getTime() + DAY) return "Today";
+    if (t < startOfToday.getTime() + 7 * DAY) return "This week";
+    return "Coming up";
+};
+
+// When someone is filtering or searching we show one plain list instead of sections
+const isFiltering = feedFilter !== "All" || pickedCampuses.length > 0 || pickedTypes.length > 0 || query !== "";
 
 // Check or uncheck a value in one of the filter lists
 const togglePick = (list: string[], setList: (v: string[]) => void, value: string) => {
@@ -203,6 +221,65 @@ const toggleCard = (item: FeedItem, key: string) => {
         .then((data) => setInsights((prev) => ({ ...prev, [key]: data.insight })))
         .catch(() => setInsights((prev) => ({ ...prev, [key]: "" })));
 };
+
+    // One feed card. Used both in the time sections and in the filtered list.
+    const renderCard = (item: FeedItem) => {
+        const key = `${item.source}-${item.id}`;
+        const isOpen = openId === key;
+        const d = new Date(item.date);
+
+        return (
+            <div key={key}
+                onClick={() => toggleCard(item, key)}
+                className="bg-white border border-slate-200 rounded-xl p-3 cursor-pointer hover:border-slate-300 transition-colors">
+                <div className="flex items-center gap-3">
+                    {/* Events get a date tile, research gets the college initials */}
+                    {item.source === "Events" ? (
+                        <div className="w-12 shrink-0 text-center rounded-lg bg-blue-50 py-1">
+                            <div className="text-[11px] text-blue-600">{d.toLocaleDateString("en-US", { month: "short" })}</div>
+                            <div className="text-lg font-bold text-blue-900 leading-none">{d.getDate()}</div>
+                        </div>
+                    ) : (
+                        <div className="w-12 h-12 shrink-0 rounded-full bg-violet-50 flex items-center justify-center text-sm font-bold text-violet-800">
+                            {item.campus.split(" ").map((w) => w[0]).join("").slice(0, 2)}
+                        </div>
+                    )}
+
+                    <div className="flex-1 min-w-0">
+                        <div className={`font-semibold text-slate-800 ${isOpen ? "" : "truncate"}`}>{item.title}</div>
+                        <div className="text-sm text-slate-500 truncate">{item.detail}</div>
+                    </div>
+
+                    <span className="shrink-0 text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">{item.campus}</span>
+                    <span className="shrink-0 text-slate-400 text-xs">{isOpen ? "▲" : "▼"}</span>
+                </div>
+
+                {/* Details only show after a tap */}
+                {isOpen && (
+                    <div className="mt-3 pt-3 border-t border-slate-100 pl-[60px]">
+                        {item.location && (
+                            <p className="text-sm font-medium text-slate-700 mb-1">📍 {item.location}</p>
+                        )}
+                        {insights[key] === "loading" ? (
+                            <p className="text-sm text-slate-400 mb-3">Writing a quick summary…</p>
+                        ) : insights[key] ? (
+                            <div className="mb-3">
+                                <p className="text-sm text-slate-700">{insights[key]}</p>
+                                <p className="text-[11px] text-slate-400 mt-1">AI summary</p>
+                            </div>
+                        ) : item.description ? (
+                            <p className="text-sm text-slate-600 mb-3">{item.description}</p>
+                        ) : null}
+                        <a href={item.url} target="_blank" rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-block text-sm font-bold text-blue-600 hover:underline">
+                            {item.source === "Events" ? "Open event" : "Read research"} ↗
+                        </a>
+                    </div>
+                )}
+            </div>
+        );
+    };
     // Inspect Profile State
     const [inspectContact, setInspectContact] = useState<ContactProfile | null>(null);
 
@@ -558,83 +635,51 @@ const toggleCard = (item: FeedItem, key: string) => {
                                     )}
                                 </aside>
 
-                                {/* RIGHT: the cards */}
-                                <div className="min-w-0">
-                                    <p className="text-sm text-slate-500 mb-3">Showing {feedItems.length} of {allItems.length}</p>
+                                        {/* RIGHT: time sections by default, one plain list when filtering */}
+        <div className="min-w-0">
+            {isFiltering ? (
+                <>
+                    <p className="text-sm text-slate-500 mb-3">Showing {feedItems.length} of {allItems.length}</p>
+                    <div className="space-y-2">
+                        {feedItems.slice(0, visibleCount).map(renderCard)}
+                        {feedItems.length === 0 && (
+                            <p className="text-sm text-slate-500 py-8 text-center">Nothing matches these filters.</p>
+                        )}
+                    </div>
+                    {visibleCount < feedItems.length && (
+                        <button onClick={() => setVisibleCount(visibleCount + 20)}
+                                className="mt-3 text-sm font-bold text-blue-600 hover:underline">
+                            Show more
+                        </button>
+                    )}
+                </>
+            ) : (
+                SECTIONS.map((section) => {
+                    const items = feedItems.filter((item) => sectionOf(item) === section);
+                    if (items.length === 0) return null; // skip empty sections
 
-                                    <div className="space-y-2">
-                                        {feedItems.slice(0, visibleCount).map((item) => {
-                                            const key = `${item.source}-${item.id}`;
-                                            const isOpen = openId === key;
-                                            const d = new Date(item.date);
+                    const showAll = openSection === section;
 
-                                            return (
-                                                <div key={key}
-                                                    onClick={() => toggleCard(item, key)}
-                                                    className="bg-white border border-slate-200 rounded-xl p-3 cursor-pointer hover:border-slate-300 transition-colors">
-                                                    <div className="flex items-center gap-3">
-                                                        {/* Events get a date tile, research gets the college initials */}
-                                                        {item.source === "Events" ? (
-                                                            <div className="w-12 shrink-0 text-center rounded-lg bg-blue-50 py-1">
-                                                                <div className="text-[11px] text-blue-600">{d.toLocaleDateString("en-US", { month: "short" })}</div>
-                                                                <div className="text-lg font-bold text-blue-900 leading-none">{d.getDate()}</div>
-                                                            </div>
-                                                        ) : (
-                                                            <div className="w-12 h-12 shrink-0 rounded-full bg-violet-50 flex items-center justify-center text-sm font-bold text-violet-800">
-                                                                {item.campus.split(" ").map((w) => w[0]).join("").slice(0, 2)}
-                                                            </div>
-                                                        )}
-
-                                                        <div className="flex-1 min-w-0">
-                                                            <div className={`font-semibold text-slate-800 ${isOpen ? "" : "truncate"}`}>{item.title}</div>
-                                                            <div className="text-sm text-slate-500 truncate">{item.detail}</div>
-                                                        </div>
-
-                                                        <span className="shrink-0 text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">{item.campus}</span>
-                                                        <span className="shrink-0 text-slate-400 text-xs">{isOpen ? "▲" : "▼"}</span>
-                                                    </div>
-
-                                                    {/* Details only show after a tap */}
-                                                    {isOpen && (
-                                                        <div className="mt-3 pt-3 border-t border-slate-100 pl-[60px]">
-                                                            {item.location && (
-                                                                <p className="text-sm font-medium text-slate-700 mb-1">📍 {item.location}</p>
-                                                            )}
-                                                            {insights[key] === "loading" ? (
-                                                                <p className="text-sm text-slate-400 mb-3">Writing a quick summary…</p>
-                                                            ) : insights[key] ? (
-                                                                <div className="mb-3">
-                                                                    <p className="text-sm text-slate-700">{insights[key]}</p>
-                                                                    <p className="text-[11px] text-slate-400 mt-1">AI summary</p>
-                                                                </div>
-                                                            ) : item.description ? (
-                                                                <p className="text-sm text-slate-600 mb-3">{item.description}</p>
-                                                            ) : null}
-                                                            <a href={item.url} target="_blank" rel="noopener noreferrer"
-                                                                onClick={(e) => e.stopPropagation()}
-                                                                className="inline-block text-sm font-bold text-blue-600 hover:underline">
-                                                                {item.source === "Events" ? "Open event" : "Read research"} ↗
-                                                            </a>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
-
-                                        {/* Nothing matches the filters */}
-                                        {feedItems.length === 0 && (
-                                            <p className="text-sm text-slate-500 py-8 text-center">Nothing matches these filters.</p>
-                                        )}
-                                    </div>
-
-                                    {/* Show more */}
-                                    {visibleCount < feedItems.length && (
-                                        <button onClick={() => setVisibleCount(visibleCount + 20)}
-                                            className="mt-3 text-sm font-bold text-blue-600 hover:underline">
-                                            Show more
-                                        </button>
-                                    )}
-                                </div>
+                    return (
+                        <div key={section} className="mb-6">
+                            <h3 className="font-bold text-slate-800 mb-2">
+                                {section} <span className="text-slate-400 font-normal">({items.length})</span>
+                            </h3>
+                            <div className="space-y-2">
+                                {(showAll ? items : items.slice(0, 3)).map(renderCard)}
+                            </div>
+                            {items.length > 3 && (
+                                <button onClick={() => setOpenSection(showAll ? null : section)}
+                                        className="mt-2 text-sm font-bold text-blue-600 hover:underline">
+                                    {showAll ? "Show less" : `See all ${items.length}`}
+                                </button>
+                            )}
+                        </div>
+                    );
+                })
+            )}
+        </div>
+                                                   
                             </div>
                         )}
                        </div>
