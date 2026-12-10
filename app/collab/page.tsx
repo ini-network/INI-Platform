@@ -44,6 +44,7 @@ interface CunyEvent {
     campus: string;
     url: string;
     startsAt: string;
+    description: string;
 }
 
 // One item from /api/research (CUNY Academic Works)
@@ -55,17 +56,19 @@ interface ResearchItem {
     url: string;
     publishedAt: string;
     kind: string;
+    description: string;
 }
 
 // One card in the CUNY feed. Events and research share this shape so they can live in one list.
 interface FeedItem {
     id: string;
     source: "Events" | "Research";
-    label: string; // e.g. Workshops, Student research
     title: string;
-    meta: string;  // where, and who for research
+    campus: string;
+    detail: string;      // second line: time and type for events, kind and author for research
     date: string;
     url: string;
+    description: string; // only shown after a tap
 }
 
 // --- TOOLTIP COMPONENT FOR PROGRESSIVE DISCLOSURE ---
@@ -116,6 +119,8 @@ export default function CollaborationHub() {
     // Which chip is selected, and how many cards to show before "Show more"
     const [feedFilter, setFeedFilter] = useState<"All" | "Events" | "Research">("All");
     const [visibleCount, setVisibleCount] = useState(20);
+    // The card that's open right now (only one at a time)
+const [openId, setOpenId] = useState<string | null>(null);
 
     useEffect(() => {
         fetch("/api/research")
@@ -129,14 +134,16 @@ export default function CollaborationHub() {
     const now = Date.now();
 
     const feedItems: FeedItem[] = [
-        ...cunyEvents.map((ev) => ({
-            id: ev.id, source: "Events" as const, label: ev.type,
-            title: ev.title, meta: ev.campus, date: ev.startsAt, url: ev.url,
-        })),
-        ...research.map((r) => ({
-            id: r.id, source: "Research" as const, label: r.kind,
-            title: r.title, meta: `${r.author} · ${r.campus}`, date: r.publishedAt, url: r.url,
-        })),
+            ...cunyEvents.map((ev) => ({
+        id: ev.id, source: "Events" as const, title: ev.title, campus: ev.campus,
+        detail: `${new Date(ev.startsAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} · ${ev.type}`,
+        date: ev.startsAt, url: ev.url, description: ev.description,
+    })),
+    ...research.map((r) => ({
+        id: r.id, source: "Research" as const, title: r.title, campus: r.campus,
+        detail: `${r.kind} · ${r.author}`,
+        date: r.publishedAt, url: r.url, description: r.description,
+    })),
     ]
         // All shows everything, otherwise only the selected source
         .filter((item) => feedFilter === "All" || item.source === feedFilter)
@@ -438,22 +445,55 @@ export default function CollaborationHub() {
                                     ))}
                                 </div>
 
-                                <ul className="divide-y divide-slate-100">
-                                    {feedItems.slice(0, visibleCount).map((item) => (
-                                        <li key={`${item.source}-${item.id}`} className="py-3">
-                                            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600">{item.label}</span>
-                                            <a href={item.url} target="_blank" rel="noopener noreferrer"
-                                                className="block font-medium text-slate-800 hover:underline">
-                                                {item.title}
-                                            </a>
-                                            <div className="text-sm text-slate-500">
-                                                {item.meta} · {item.source === "Events"
-                                                    ? new Date(item.date).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
-                                                    : new Date(item.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                                            </div>
-                                        </li>
-                                    ))}
-                                </ul>
+                                        <div className="space-y-2">
+            {feedItems.slice(0, visibleCount).map((item) => {
+                const key = `${item.source}-${item.id}`;
+                const isOpen = openId === key;
+                const d = new Date(item.date);
+
+                return (
+                    <div key={key}
+                         onClick={() => setOpenId(isOpen ? null : key)}
+                         className="bg-white border border-slate-200 rounded-xl p-3 cursor-pointer hover:border-slate-300 transition-colors">
+                        <div className="flex items-center gap-3">
+                            {/* Events get a date tile, research gets the college initials */}
+                            {item.source === "Events" ? (
+                                <div className="w-12 shrink-0 text-center rounded-lg bg-blue-50 py-1">
+                                    <div className="text-[11px] text-blue-600">{d.toLocaleDateString("en-US", { month: "short" })}</div>
+                                    <div className="text-lg font-bold text-blue-900 leading-none">{d.getDate()}</div>
+                                </div>
+                            ) : (
+                                <div className="w-12 h-12 shrink-0 rounded-full bg-violet-50 flex items-center justify-center text-sm font-bold text-violet-800">
+                                    {item.campus.split(" ").map((w) => w[0]).join("").slice(0, 2)}
+                                </div>
+                            )}
+
+                            <div className="flex-1 min-w-0">
+                                <div className={`font-semibold text-slate-800 ${isOpen ? "" : "truncate"}`}>{item.title}</div>
+                                <div className="text-sm text-slate-500 truncate">{item.detail}</div>
+                            </div>
+
+                            <span className="shrink-0 text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">{item.campus}</span>
+                            <span className="shrink-0 text-slate-400 text-xs">{isOpen ? "▲" : "▼"}</span>
+                        </div>
+
+                        {/* Details only show after a tap */}
+                        {isOpen && (
+                            <div className="mt-3 pt-3 border-t border-slate-100">
+                                {item.description && (
+                                    <p className="text-sm text-slate-600 mb-3">{item.description}</p>
+                                )}
+                                <a href={item.url} target="_blank" rel="noopener noreferrer"
+                                   onClick={(e) => e.stopPropagation()}
+                                   className="inline-block text-sm font-bold text-blue-600 hover:underline">
+                                    {item.source === "Events" ? "Open event" : "Read research"} ↗
+                                </a>
+                            </div>
+                        )}
+                    </div>
+                );
+            })}
+        </div>
 
                                 {/* Show more instead of dumping 100+ items at once */}
                                 {visibleCount < feedItems.length && (
