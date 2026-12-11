@@ -107,6 +107,21 @@ export default function CollaborationHub() {
     // Hub tabs: CUNY feed, Board (community posts) and NYC Civic (coming soon)
     const [side, setSide] = useState<"cuny" | "board" | "nyc">("cuny");
 
+    //  refresh or a shared link lands on the same tab
+    useEffect(() => {
+        const tab = new URLSearchParams(window.location.search).get("tab");
+        if (tab === "board" || tab === "nyc") setSide(tab);
+    }, []);
+
+    // CUNY is the default, so it doesn't need ?tab=
+    const changeTab = (tab: "cuny" | "board" | "nyc") => {
+        setSide(tab);
+        const url = new URL(window.location.href);
+        if (tab === "cuny") url.searchParams.delete("tab");
+        else url.searchParams.set("tab", tab);
+        window.history.replaceState(null, "", url);
+    };
+
     // College events for the CUNY tab. Read only, comes from app/api/cuny-events.
     const [cunyEvents, setCunyEvents] = useState<CunyEvent[]>([]);
 
@@ -339,7 +354,7 @@ const toggleCard = (item: FeedItem, key: string) => {
     }, []);
 
     const startTour = () => {
-        setSide("board"); // the tour walks through the posts, which live in the Board tab
+        changeTab("board"); // the tour walks through the posts, which live in the Board tab
         setTourStep(1);
     };
     const endTour = () => {
@@ -548,7 +563,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                                 { id: "nyc", label: "NYC Civic", icon: "🗽" },
                             ] as const).map((tab) => (
                                 <button key={tab.id}
-                                    onClick={() => setSide(tab.id)}
+                                    onClick={() => changeTab(tab.id)}
                                     className={`flex items-center gap-2 px-6 py-3 rounded-xl text-base font-bold transition-all ${side === tab.id ? "bg-blue-600 text-white shadow-md" : "text-slate-500 hover:text-slate-800 hover:bg-white"}`}>
                                     <span>{tab.icon}</span>
                                     {tab.label}
@@ -732,13 +747,38 @@ const toggleCard = (item: FeedItem, key: string) => {
                         <div className="flex justify-center p-12">
                             <div className="animate-pulse text-slate-400 font-bold">Loading Opportunities...</div>
                         </div>
-                    ) : displayedPosts.length === 0 ? (
-                        <div className="text-center p-16 bg-white rounded-3xl border border-slate-200 shadow-sm">
-                            <span className="text-5xl mb-4 block">📭</span>
-                            <h3 className="text-xl font-bold text-slate-700 mb-2">No posts found</h3>
-                            <p className="text-slate-500">Be the first to post a need or offer in this category!</p>
-                        </div>
-                    ) : (
+                            ) : displayedPosts.length === 0 ? (
+                                posts.length === 0 ? (
+                                    /* Board is empty: invite people to post, with examples of what fits here */
+                                    <div className="text-center p-12 bg-white rounded-3xl border border-slate-200 shadow-sm">
+                                        <span className="text-5xl mb-4 block">🤝</span>
+                                        <h3 className="text-xl font-bold text-slate-800 mb-2">Working on something?</h3>
+                                            <p className="text-slate-500 mb-6">Find teammates, people for your project, or feedback from other CUNY students.</p>
+
+                                        <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">For example</p>
+                                        <div className="space-y-2 max-w-md mx-auto mb-6 text-left">
+                                                {[
+                                                    "Need a designer for a civic tech project",
+                                                    "Looking for students to take a short survey",
+                                                    "Posting a research paper and seeking collaborators",
+                                                ].map((example) => (
+                                                <p key={example} className="text-sm text-slate-600 bg-slate-50 rounded-lg px-4 py-2 italic">“{example}”</p>
+                                            ))}
+                                        </div>
+
+                                        {/* Same check as "+ Create Post": logged out users see the login prompt first */}
+                                        <button onClick={() => { if (!isLoggedIn) { setShowLoginPrompt(true); } else { setIsCreateOpen(true); } }}
+                                            className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl shadow-lg transition-all">
+                                            Team up
+                                        </button>
+                                    </div>
+                                ) : (
+        /* There are posts, but none match the filters */
+        <div className="text-center p-12 bg-white rounded-3xl border border-slate-200 shadow-sm">
+            <p className="text-slate-500">No posts match these filters.</p>
+        </div>
+    )
+) : (
                         <div className="space-y-4">
                             {displayedPosts.map((post) => (
                                 <div key={post.id}
