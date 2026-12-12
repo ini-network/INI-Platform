@@ -104,23 +104,33 @@ export default function CollaborationHub() {
     const [typeFilter, setTypeFilter] = useState<"All" | "Need" | "Offer">("All");
     const [focusFilter, setFocusFilter] = useState("All");
 
-    // Hub tabs: CUNY feed, Board (community posts) and NYC Civic (coming soon)
-    const [side, setSide] = useState<"cuny" | "board" | "nyc">("cuny");
+// Two main tabs (CUNY, NYC Civic). Inside CUNY there are two views: the feed and the Board.
+const [side, setSide] = useState<"cuny" | "nyc">("cuny");
+const [cunyView, setCunyView] = useState<"feed" | "board">("feed");
 
-    //  refresh or a shared link lands on the same tab
-    useEffect(() => {
-        const tab = new URLSearchParams(window.location.search).get("tab");
-        if (tab === "board" || tab === "nyc") setSide(tab);
-    }, []);
+// Keep where you are in the URL (?tab=nyc or ?tab=board) so a refresh or a shared link lands there
+const syncUrl = (tab: string | null) => {
+    const url = new URL(window.location.href);
+    if (tab) url.searchParams.set("tab", tab);
+    else url.searchParams.delete("tab");
+    window.history.replaceState(null, "", url);
+};
 
-    // CUNY is the default, so it doesn't need ?tab=
-    const changeTab = (tab: "cuny" | "board" | "nyc") => {
-        setSide(tab);
-        const url = new URL(window.location.href);
-        if (tab === "cuny") url.searchParams.delete("tab");
-        else url.searchParams.set("tab", tab);
-        window.history.replaceState(null, "", url);
-    };
+useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab === "nyc") setSide("nyc");
+    if (tab === "board") setCunyView("board");
+}, []);
+
+const changeSide = (s: "cuny" | "nyc") => {
+    setSide(s);
+    syncUrl(s === "nyc" ? "nyc" : cunyView === "board" ? "board" : null);
+};
+
+const changeCunyView = (v: "feed" | "board") => {
+    setCunyView(v);
+    syncUrl(v === "board" ? "board" : null);
+};
 
     // College events for the CUNY tab. Read only, comes from app/api/cuny-events.
     const [cunyEvents, setCunyEvents] = useState<CunyEvent[]>([]);
@@ -354,7 +364,9 @@ const toggleCard = (item: FeedItem, key: string) => {
     }, []);
 
     const startTour = () => {
-        changeTab("board"); // the tour walks through the posts, which live in the Board tab
+        // The tour walks through the posts
+        setSide("cuny");
+        changeCunyView("board");
         setTourStep(1);
     };
     const endTour = () => {
@@ -554,16 +566,16 @@ const toggleCard = (item: FeedItem, key: string) => {
                             </div>
                         )}
                     </div>
-                    {/* HUB TABS: the three sides of the hub */}
+                    {/* HUB TABS: the two sides of the hub */}
                     <div className="flex justify-center mb-8">
                         <div className="inline-flex bg-slate-100 p-1.5 rounded-2xl gap-1">
-                            {([
-                                { id: "cuny", label: "CUNY", icon: "🎓" },
-                                { id: "board", label: "Board", icon: "🤝" },
-                                { id: "nyc", label: "NYC Civic", icon: "🗽" },
-                            ] as const).map((tab) => (
-                                <button key={tab.id}
-                                    onClick={() => changeTab(tab.id)}
+                    {([
+
+                        { id: "cuny", label: "CUNY", icon: "🎓" },
+                        { id: "nyc", label: "NYC Civic", icon: "🗽" },
+                    ] as const).map((tab) => (
+                        <button key={tab.id}
+                            onClick={() => changeSide(tab.id)}
                                     className={`flex items-center gap-2 px-6 py-3 rounded-xl text-base font-bold transition-all ${side === tab.id ? "bg-blue-600 text-white shadow-md" : "text-slate-500 hover:text-slate-800 hover:bg-white"}`}>
                                     <span>{tab.icon}</span>
                                     {tab.label}
@@ -572,15 +584,24 @@ const toggleCard = (item: FeedItem, key: string) => {
                         </div>
                     </div>
 
-                    {/* NYC side is not ready yet */}
-                    {side === "nyc" && (
-                        <div className="text-center p-16 bg-white rounded-3xl border border-slate-200 shadow-sm">
-                            <h3 className="text-xl font-bold text-slate-700 mb-2">NYC civic opportunities are coming soon</h3>
-                        </div>
-                    )}
+            {/* CUNY SUB-TABS: the feed (events and research) and the Board (community posts) */}
+            {side === "cuny" && (
+                <div className="flex justify-center gap-8 mb-6 border-b border-slate-200">
+                    {([
+                        { id: "feed", label: "Feed" },
+                        { id: "board", label: "Board" },
+                    ] as const).map((view) => (
+                        <button key={view.id}
+                            onClick={() => changeCunyView(view.id)}
+                            className={`pb-3 text-sm font-bold border-b-2 -mb-px transition-all ${cunyView === view.id ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
+                            {view.label}
+                        </button>
+                    ))}
+                </div>
+            )}
 
                     {/* CUNY side: college events and research. */}
-                    <div className={side === "cuny" ? "" : "hidden"}>
+                    <div className={side === "cuny" && cunyView === "feed" ? "" : "hidden"}>
     
     
                         {/* CUNY FEED: college events and research in one list. Read only. */}
@@ -700,8 +721,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                        </div>
 
                     {/* BOARD: community posts (Need / Offer). The original hub, now in its own tab. */}
-                    <div className={side === "board" ? "" : "hidden"}> 
-
+            <div className={side === "cuny" && cunyView === "board" ? "" : "hidden"}>
                     {/* FILTER BAR */}
                     <div className={`relative transition-all duration-300 ${tourStep === 1 ? 'z-[100] bg-white p-4 rounded-2xl shadow-2xl ring-4 ring-blue-400/50 -mx-4 mb-8' : 'bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-8'} flex flex-wrap gap-4`}>
                         <div className="flex bg-slate-100 p-1 rounded-xl w-full md:w-auto">
