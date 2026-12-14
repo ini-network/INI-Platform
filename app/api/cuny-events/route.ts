@@ -3,9 +3,11 @@
 import ical from "node-ical";
 import { shortText } from "@/lib/shortText";
 
+// Cache this route for an hour so we don't re-download every college feed on each visit
+export const revalidate = 3600;
+
 // Colleges we pull from. Featured feeds are already curated, so we keep every event.
 // feedUrl and pageUrl: copy them from scripts/import-feeds.mts in ini-livefeed.
-// Colleges we pull from. Featured feeds are already curated, so we keep every event.
 const SOURCES = [
   {
     campus: "City Tech",
@@ -76,7 +78,7 @@ async function getEventLinks(feedUrl: string): Promise<Record<string, string>> {
   const base = new URL(feedUrl).origin; // e.g. https://citytech.event.cuny.edu
   const links: Record<string, string> = {};
 
-  try {
+    try {
     const xml = await fetch(xmlUrl).then((res) => res.text());
     for (const match of xml.matchAll(/events\/([A-Za-z0-9]+)\/([A-Za-z0-9]+)/g)) {
       links[match[2]] = `${base}/events/${match[1]}/${match[2]}`;
@@ -94,6 +96,7 @@ export async function GET() {
 const seen = new Set<string>();
 
   for (const src of SOURCES) {
+      try {
     const links = await getEventLinks(src.feedUrl);
     const data = await ical.async.fromURL(src.feedUrl);
 
@@ -125,6 +128,10 @@ const seen = new Set<string>();
         location: shortText(item.location, 80).replace(/^[A-Z0-9]+ - /, ""),
       });
   }
+    } catch (err) {
+      // One college's feed being down shouldn't break the whole feed
+      console.error(`Feed failed for ${src.campus}:`, err);
+    }
  }
   // Soonest events first
   events.sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
