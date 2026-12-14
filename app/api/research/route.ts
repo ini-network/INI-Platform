@@ -3,6 +3,8 @@
 import Parser from "rss-parser";
 import { shortText } from "@/lib/shortText";
 
+export const revalidate = 3600; // cache this route for an hour so we don't re-download the feed on each visit
+
 const FEED_URL = "https://academicworks.cuny.edu/recent.rss";
 
 // The feed doesn't say the college, but the link does
@@ -40,7 +42,14 @@ type ResearchItem = {
 export async function GET() {
   // author is in each <item> of this feed, so we tell the parser to expect it
   const parser = new Parser<{}, { author?: string }>();
-  const feed = await parser.parseURL(FEED_URL);
+  // If Academic Works is down, send back an empty list so the events still show
+  let feed;
+  try {
+    feed = await parser.parseURL(FEED_URL);
+  } catch (err) {
+    console.error("Research feed failed:", err);
+    return Response.json([]);
+  }
 
   const items: ResearchItem[] = [];
 
