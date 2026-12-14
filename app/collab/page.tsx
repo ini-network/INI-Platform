@@ -599,6 +599,12 @@ const toggleCard = (item: FeedItem, key: string) => {
                     ))}
                 </div>
             )}
+                    {/* NYC side is not ready yet */}
+                    {side === "nyc" && (
+                        <div className="text-center p-16 bg-white rounded-3xl border border-slate-200 shadow-sm">
+                            <h3 className="text-xl font-bold text-slate-700 mb-2">NYC civic opportunities are coming soon</h3>
+                        </div>
+                    )}
 
                     {/* CUNY side: college events and research. */}
                     <div className={side === "cuny" && cunyView === "feed" ? "" : "hidden"}>
