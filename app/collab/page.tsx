@@ -7,6 +7,7 @@ import {ContactProfile} from "@/components/ProfileModal";
 import BoardAuthorCard from "@/components/BoardAuthorCard";
 import {isCunyEmail} from "@/lib/cuny";
 import PostComments from "@/components/PostComments";
+import NycFeed from "@/components/NycFeed";
 
 // --- INTERFACES ---
 
@@ -664,12 +665,8 @@ const toggleCard = (item: FeedItem, key: string) => {
                     ))}
                 </div>
             )}
-                    {/* NYC side is not ready yet */}
-                    {side === "nyc" && (
-                        <div className="text-center p-16 bg-white rounded-3xl border border-slate-200 shadow-sm">
-                            <h3 className="text-xl font-bold text-slate-700 mb-2">NYC civic opportunities are coming soon</h3>
-                        </div>
-                    )}
+                    {/* NYC side: city jobs and internships, open to everyone */}
+                    {side === "nyc" && <NycFeed />}
 
                     {/* CUNY side is for the CUNY community. Shown only after we know the visitor isn't signed in with a CUNY email. */}
                     {side === "cuny" && authChecked && !isCuny && (
