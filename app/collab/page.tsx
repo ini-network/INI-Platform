@@ -329,6 +329,7 @@ const toggleCard = (item: FeedItem, key: string) => {
     const uniqueFocusAreas = Object.keys(INTEREST_BUCKETS);
 
     const [currentUserContactId, setCurrentUserContactId] = useState<string | null>(null);
+    const [myProfile, setMyProfile] = useState<{ name: string; role_title: string | null; campus: string | null } | null>(null);
 
     const [isLoggedIn, setIsLoggedIn] = useState(false);
     const [showLoginPrompt, setShowLoginPrompt] = useState(false);
@@ -402,9 +403,18 @@ const toggleCard = (item: FeedItem, key: string) => {
                         .single();
 
                     if (userData?.linked_contact_id) {
-                        setCurrentUserContactId(userData.linked_contact_id);
-                        // Auto-fill author ID parameters
-                        setFormData(prev => ({...prev, author_id: userData.linked_contact_id}));
+                        setCurrentUserContactId(userData.linked_contact_id);              
+
+                        // Load the profile so the post form can show who is posting and prefill the campus
+                        const { data: profile } = await supabase
+                            .from('contacts')
+                            .select('name, role_title, campus')
+                            .eq('id', userData.linked_contact_id)
+                            .single();
+                        if (profile) setMyProfile(profile);
+
+                        // Auto-fill author ID and campus
+                        setFormData(prev => ({ ...prev, author_id: userData.linked_contact_id, campus: profile?.campus ?? "" }));
                     }
                 }
 
@@ -925,7 +935,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                                                     return;
                                                 }
                                                 const subject = encodeURIComponent(`Regarding your INI Network post: ${post.title}`);
-                                                const body = encodeURIComponent(`Hi ${post.author.name},\n\nI saw your post "${post.title}" on the INI Collaboration Hub and I'm very interested in discussing it further.\n\nBest,\n[Your Name]`);
+                                                const body = encodeURIComponent(`Hi ${post.author.name},\n\nI saw your post "${post.title}" on the INI Collaboration Hub and I'm very interested in discussing it further.\n\nBest,\n${myProfile?.name ?? "[Your Name]"}`);
 
                                                 window.location.href = `mailto:${post.author.email_contact}?subject=${subject}&body=${body}`;
                                             }}
@@ -965,7 +975,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
                     <div
-                        className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+                        className="bg-white w-full max-w-5xl rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
                         <div className="flex justify-between items-center p-6 border-b border-slate-100 bg-slate-50">
                             <h2 className="text-xl font-bold text-slate-800">Create a Post</h2>
                             <button onClick={() => setIsCreateOpen(false)}
@@ -973,7 +983,10 @@ const toggleCard = (item: FeedItem, key: string) => {
                             </button>
                         </div>
 
-                        <form onSubmit={handleCreatePost} className="p-6 md:p-8 space-y-6 max-h-[75vh] overflow-y-auto">
+                        <form onSubmit={handleCreatePost} className="p-6 md:p-8 grid md:grid-cols-[1fr_320px] gap-8 max-h-[75vh] overflow-y-auto">
+
+                            {/* LEFT: the form fields */}
+                            <div className="space-y-6">
 
                             {/* REAL AUTH CHECK */}
                             {!currentUserContactId ? (
@@ -991,6 +1004,15 @@ const toggleCard = (item: FeedItem, key: string) => {
                                     </Link>
                                 </div>
                             ) : null}
+
+                            {/* Who is posting, taken from the signed-in user's profile */}
+                            {myProfile && (
+                                <p className="text-sm text-slate-500">
+                                    Posting as <span className="font-bold text-slate-800">{myProfile.name}</span>
+                                    {myProfile.role_title && <> · {myProfile.role_title}</>}
+                                    {myProfile.campus && <> · {myProfile.campus}</>}
+                                </p>
+                            )}
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
@@ -1055,6 +1077,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                                     </select>
                                 </div>
                             </div>
+                            
 
                             <div className="pt-4 border-t border-slate-100 flex gap-3">
                                 <button
@@ -1075,7 +1098,25 @@ const toggleCard = (item: FeedItem, key: string) => {
                                 >
                                     {isSubmitting ? "Posting..." : !currentUserContactId ? "Profile Link Required" : "Publish to Hub"}
                                 </button>
+                                </div>
                             </div>
+                            {/* Live preview: updates as you type */}
+                            {myProfile && (
+                                <div>
+                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Preview</p>
+                                    <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50">
+                                        <div className="flex items-center gap-2 mb-2">
+                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest ${formData.post_type === "Need" ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"}`}>
+                                                {formData.post_type === "Need" ? "🔴 Seeking Help" : "🟢 Offering Help"}
+                                            </span>
+                                            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded">{formData.focus_area}</span>
+                                        </div>
+                                        <h4 className="font-bold text-slate-900">{formData.title || "Your headline"}</h4>
+                                        <p className="text-sm text-slate-600 mt-1 whitespace-pre-wrap line-clamp-3">{formData.description || "Your details will show here."}</p>
+                                        <p className="text-xs text-slate-500 mt-3">{myProfile.name} · 📍 {formData.campus || myProfile.campus || "NYC"}</p>
+                                    </div>
+                                </div>
+                            )}
                         </form>
                     </div>
                 </div>
