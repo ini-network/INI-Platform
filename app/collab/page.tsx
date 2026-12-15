@@ -6,6 +6,7 @@ import {INTEREST_BUCKETS} from "@/lib/taxonomy";
 import {ContactProfile} from "@/components/ProfileModal";
 import BoardAuthorCard from "@/components/BoardAuthorCard";
 import {isCunyEmail} from "@/lib/cuny";
+import PostComments from "@/components/PostComments";
 
 // --- INTERFACES ---
 
@@ -994,6 +995,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                                         >
                                             ✉️ Express Interest
                                         </button>
+                                        <PostComments postId={post.id} postAuthorId={post.author_id} myContactId={currentUserContactId} />
                                     </div>
                                 </div>
                             ))}
