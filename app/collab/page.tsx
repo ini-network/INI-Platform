@@ -102,7 +102,9 @@ export default function CollaborationHub() {
 
     // Filter State
     const [typeFilter, setTypeFilter] = useState<"All" | "Need" | "Offer">("All");
-    const [focusFilter, setFocusFilter] = useState("All");
+    // Board filters: focus areas checked and search text, same idea as the CUNY feed
+    const [pickedFocus, setPickedFocus] = useState<string[]>([]);
+    const [boardSearch, setBoardSearch] = useState("");
 
 // Two main tabs (CUNY, NYC Civic). Inside CUNY there are two views: the feed and the Board.
 const [side, setSide] = useState<"cuny" | "nyc">("cuny");
@@ -443,13 +445,25 @@ const toggleCard = (item: FeedItem, key: string) => {
 
     // --- FILTERING LOGIC ---
     const displayedPosts = useMemo(() => {
+        const q = boardSearch.trim().toLowerCase();
         return posts.filter(post => {
             const typeMatch = typeFilter === "All" || post.post_type === typeFilter;
-            const focusMatch = focusFilter === "All" || post.focus_area === focusFilter;
-            return typeMatch && focusMatch;
+            const focusMatch = pickedFocus.length === 0 || pickedFocus.includes(post.focus_area);
+            const searchMatch = q === "" || `${post.title} ${post.description}`.toLowerCase().includes(q);
+            return typeMatch && focusMatch && searchMatch;
         });
-    }, [posts, typeFilter, focusFilter]);
+    }, [posts, typeFilter, pickedFocus, boardSearch]);
 
+    // How many posts each focus area has. Shown next to each checkbox.
+    const focusCounts: Record<string, number> = {};
+    for (const post of posts) focusCounts[post.focus_area] = (focusCounts[post.focus_area] ?? 0) + 1;
+
+    // Open "Create Post" 
+    const openCreateWith = (focus: string) => {
+        if (!isLoggedIn) { setShowLoginPrompt(true); return; }
+        setFormData({ ...formData, focus_area: focus });
+        setIsCreateOpen(true);
+    };
 
     // --- CREATE POST LOGIC ---
     const handleCreatePost = async (e: React.FormEvent) => {
@@ -728,44 +742,69 @@ const toggleCard = (item: FeedItem, key: string) => {
 
                     {/* BOARD: community posts (Need / Offer). The original hub, now in its own tab. */}
             <div className={side === "cuny" && cunyView === "board" ? "" : "hidden"}>
-                    {/* FILTER BAR */}
-                    <div className={`relative transition-all duration-300 ${tourStep === 1 ? 'z-[100] bg-white p-4 rounded-2xl shadow-2xl ring-4 ring-blue-400/50 -mx-4 mb-8' : 'bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-8'} flex flex-wrap gap-4`}>
-                        <div className="flex bg-slate-100 p-1 rounded-xl w-full md:w-auto">
-                            <button onClick={() => setTypeFilter("All")}
-                                    className={`flex-1 md:flex-none px-6 py-2 rounded-lg text-sm font-bold transition-all ${typeFilter === "All" ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>All
-                                Posts
-                            </button>
-                            <button onClick={() => setTypeFilter("Need")}
-                                    className={`flex-1 md:flex-none px-6 py-2 rounded-lg text-sm font-bold transition-all ${typeFilter === "Need" ? "bg-white text-rose-600 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>Needs
-                            </button>
-                            <button onClick={() => setTypeFilter("Offer")}
-                                    className={`flex-1 md:flex-none px-6 py-2 rounded-lg text-sm font-bold transition-all ${typeFilter === "Offer" ? "bg-white text-emerald-600 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>Offers
-                            </button>
-                        </div>
+                        {/* BOARD LAYOUT: filters on the left, posts on the right, same as the CUNY feed */}
+                        <div className={posts.length > 0 ? "grid md:grid-cols-[220px_1fr] gap-6" : ""}>
 
-                        <select
-                            value={focusFilter}
-                            onChange={(e) => setFocusFilter(e.target.value)}
-                            className="flex-1 border border-slate-200 rounded-xl p-3 text-sm font-medium bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        >
-                            <option value="All">Filter by Focus Area...</option>
-                            {uniqueFocusAreas.map(focus => <option key={focus} value={focus}>{focus}</option>)}
-                        </select>
+                            {/* FILTERS. On phones this sits on top of the posts. */}
+                            {/* FILTERS. On phones this sits on top of the posts. */}
+                            {(posts.length > 0 || tourStep === 1) && (
+                            <aside className={`relative self-start text-sm transition-all duration-300 ${tourStep === 1 ? 'z-[100] bg-white p-4 rounded-2xl shadow-2xl ring-4 ring-blue-400/50' : 'bg-white p-4 rounded-2xl border border-slate-200 shadow-sm'}`}>
+                                <input
+                                    value={boardSearch}
+                                    onChange={(e) => setBoardSearch(e.target.value)}
+                                    placeholder="Search"
+                                    className="w-full border border-slate-200 rounded-lg px-3 py-2 mb-4 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                />
 
-                        {tourStep === 1 && (
-                            <div className="absolute top-full left-0 mt-4 bg-white rounded-xl shadow-xl p-5 w-80 z-[101] animate-in fade-in slide-in-from-top-4 border border-blue-100">
-                                <h3 className="font-bold text-blue-900 mb-2">1. Filter Opportunities</h3>
-                                <p className="text-sm text-slate-600 mb-4">Toggle between "Needs" and "Offers", or select a specific focus area to quickly find relevant posts.</p>
-                                <div className="flex justify-between items-center">
-                                    <span className="text-xs font-semibold text-slate-400">Step 1 of 3</span>
-                                    <div className="flex gap-2">
-                                        <button onClick={endTour} className="text-xs font-medium text-slate-500 hover:text-slate-700 px-2">Skip</button>
-                                        <button onClick={() => setTourStep(2)} className="text-xs font-medium text-white bg-blue-600 px-3 py-1.5 rounded hover:bg-blue-700">Next</button>
-                                    </div>
+                                <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Show</p>
+                                <div className="flex flex-wrap gap-2 mb-5">
+                                    {(["All", "Need", "Offer"] as const).map((t) => (
+                                        <button key={t}
+                                            onClick={() => setTypeFilter(t)}
+                                            className={`px-3 py-1 rounded-full font-bold transition-all ${typeFilter === t ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-500 hover:text-slate-700"}`}>
+                                            {t === "All" ? "All" : t === "Need" ? "Needs" : "Offers"}
+                                        </button>
+                                    ))}
                                 </div>
-                            </div>
-                        )}
-                    </div>
+
+                                <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Focus area</p>
+                                <div className="space-y-1 mb-5">
+                                    {uniqueFocusAreas.map((focus) => (
+                                        <label key={focus} className="flex items-center justify-between gap-2 cursor-pointer">
+                                            <span className="flex items-center gap-2">
+                                                <input type="checkbox"
+                                                    checked={pickedFocus.includes(focus)}
+                                                    onChange={() => togglePick(pickedFocus, setPickedFocus, focus)} />
+                                                {focus}
+                                            </span>
+                                            <span className="text-slate-400">{focusCounts[focus] ?? 0}</span>
+                                        </label>
+                                    ))}
+                                </div>
+
+                                {/* Only shows up when something is filtered */}
+                                {(pickedFocus.length > 0 || boardSearch !== "" || typeFilter !== "All") && (
+                                    <button onClick={() => { setPickedFocus([]); setBoardSearch(""); setTypeFilter("All"); }}
+                                        className="text-blue-600 font-bold hover:underline">
+                                        Clear filters
+                                    </button>
+                                )}
+
+                                {tourStep === 1 && (
+                                    <div className="absolute top-full left-0 mt-4 bg-white rounded-xl shadow-xl p-5 w-80 z-[101] animate-in fade-in slide-in-from-top-4 border border-blue-100">
+                                        <h3 className="font-bold text-blue-900 mb-2">1. Filter Opportunities</h3>
+                                        <p className="text-sm text-slate-600 mb-4">Pick Needs or Offers, check the focus areas you care about, or search to find relevant posts.</p>
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-xs font-semibold text-slate-400">Step 1 of 3</span>
+                                            <div className="flex gap-2">
+                                                <button onClick={endTour} className="text-xs font-medium text-slate-500 hover:text-slate-700 px-2">Skip</button>
+                                                <button onClick={() => setTourStep(2)} className="text-xs font-medium text-white bg-blue-600 px-3 py-1.5 rounded hover:bg-blue-700">Next</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </aside>
+                    )}
 
                     {/* THE FEED */}
                     <div className={`relative transition-all duration-300 ${tourStep === 2 ? 'z-[100] bg-white p-4 rounded-2xl shadow-2xl ring-4 ring-blue-400/50 -mx-4' : ''}`}>
@@ -775,29 +814,33 @@ const toggleCard = (item: FeedItem, key: string) => {
                         </div>
                             ) : displayedPosts.length === 0 ? (
                                 posts.length === 0 ? (
-                                    /* Board is empty: invite people to post, with examples of what fits here */
-                                    <div className="text-center p-12 bg-white rounded-3xl border border-slate-200 shadow-sm">
-                                        <span className="text-5xl mb-4 block">🤝</span>
-                                        <h3 className="text-xl font-bold text-slate-800 mb-2">Working on something?</h3>
-                                            <p className="text-slate-500 mb-6">Find teammates, people for your project, or feedback from other CUNY students.</p>
+                                            /* Board is empty: show the areas people can post about (like YC's Requests for Startups), then the invite */
+                                            <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm">
+                                                <div className="text-center mb-8">
+                                                    <h3 className="text-xl font-bold text-slate-800 mb-2">Working on something?</h3>
+                                                    <p className="inline-block text-sm font-bold text-blue-700 bg-blue-50 border border-blue-100 px-4 py-2 rounded-full">Your next teammate is at another CUNY campus. Pick an area and tell them what you're building.</p>
+                                                </div>
 
-                                        <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">For example</p>
-                                        <div className="space-y-2 max-w-md mx-auto mb-6 text-left">
-                                                {[
-                                                    "Need a designer for a civic tech project",
-                                                    "Looking for students to take a short survey",
-                                                    "Posting a research paper and seeking collaborators",
-                                                ].map((example) => (
-                                                <p key={example} className="text-sm text-slate-600 bg-slate-50 rounded-lg px-4 py-2 italic">“{example}”</p>
-                                            ))}
-                                        </div>
 
-                                        {/* Same check as "+ Create Post": logged out users see the login prompt first */}
-                                        <button onClick={() => { if (!isLoggedIn) { setShowLoginPrompt(true); } else { setIsCreateOpen(true); } }}
-                                            className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl shadow-lg transition-all">
-                                            Team up
-                                        </button>
-                                    </div>
+                                                {/* One card per area from lib/taxonomy.ts. The line under it is the first few topics of that area. */}
+                                                <div className="grid sm:grid-cols-2 gap-3 mb-8">
+                                                    {uniqueFocusAreas.map((focus) => (
+                                                        <button key={focus} onClick={() => openCreateWith(focus)}
+                                                            className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50 transition-colors">
+                                                            <div className="font-semibold text-slate-800">{focus}</div>
+                                                            <div className="text-sm text-slate-500 mt-1">{INTEREST_BUCKETS[focus].slice(0, 3).join(" · ")}</div>
+                                                        </button>
+                                                    ))}
+                                                </div>
+
+                                                {/* Same check as "+ Create Post": logged out users see the login prompt first */}
+                                                <div className="text-center">
+                                                    <button onClick={() => { if (!isLoggedIn) { setShowLoginPrompt(true); } else { setIsCreateOpen(true); } }}
+                                                        className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl shadow-lg transition-all">
+                                                        Team up
+                                                    </button>
+                                                </div>
+                                            </div>
                                 ) : (
         /* There are posts, but none match the filters */
         <div className="text-center p-12 bg-white rounded-3xl border border-slate-200 shadow-sm">
@@ -904,14 +947,17 @@ const toggleCard = (item: FeedItem, key: string) => {
                                 <div className="flex gap-2">
                                     <button onClick={endTour} className="text-xs font-medium text-slate-500 hover:text-slate-700 px-2">Skip</button>
                                     <button onClick={() => setTourStep(3)} className="text-xs font-medium text-white bg-blue-600 px-3 py-1.5 rounded hover:bg-blue-700">Next</button>
+                                    
                                 </div>
                             </div>
                         </div>
                     )}
                     </div>
                 </div>
+                    </div>
+                </div>
             </div>
-         </div>
+         
             {/* ==========================================
           CREATE POST MODAL OVERLAY
           ========================================== */}
