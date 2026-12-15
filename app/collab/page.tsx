@@ -5,6 +5,7 @@ import {createClient} from "@/utils/supabase/client";
 import {INTEREST_BUCKETS} from "@/lib/taxonomy";
 import {ContactProfile} from "@/components/ProfileModal";
 import BoardAuthorCard from "@/components/BoardAuthorCard";
+import {isCunyEmail} from "@/lib/cuny";
 
 // --- INTERFACES ---
 
@@ -344,6 +345,10 @@ const toggleCard = (item: FeedItem, key: string) => {
     const [myProfile, setMyProfile] = useState<{ name: string; role_title: string | null; campus: string | null } | null>(null);
 
     const [isLoggedIn, setIsLoggedIn] = useState(false);
+    // The CUNY side (feed and Board) is only for people signed in with a CUNY email
+    const [isCuny, setIsCuny] = useState(false);
+    // False until we know who is signed in, so CUNY users don't see the "CUNY only" message flash first
+    const [authChecked, setAuthChecked] = useState(false);
     const [showLoginPrompt, setShowLoginPrompt] = useState(false);
 
     // Track active user login state dynamically
@@ -352,12 +357,15 @@ const toggleCard = (item: FeedItem, key: string) => {
         const checkUser = async () => {
             const { data: { user } } = await supabase.auth.getUser();
             setIsLoggedIn(!!user);
+            setIsCuny(isCunyEmail(user?.email));
+            setAuthChecked(true);
         };
         checkUser();
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange(
             (_event, session) => {
                 setIsLoggedIn(!!session?.user);
+                setIsCuny(isCunyEmail(session?.user?.email));
             }
         );
         return () => subscription.unsubscribe();
@@ -641,7 +649,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                     </div>
 
             {/* CUNY SUB-TABS: the feed (events and research) and the Board (community posts) */}
-            {side === "cuny" && (
+            {side === "cuny" && isCuny && (
                 <div className="flex justify-center gap-8 mb-6 border-b border-slate-200">
                     {([
                         { id: "feed", label: "Feed" },
@@ -662,8 +670,32 @@ const toggleCard = (item: FeedItem, key: string) => {
                         </div>
                     )}
 
+                    {/* CUNY side is for the CUNY community. Shown only after we know the visitor isn't signed in with a CUNY email. */}
+                    {side === "cuny" && authChecked && !isCuny && (
+                        <div className="text-center p-12 bg-white rounded-3xl border border-slate-200 shadow-sm">
+                            <span className="text-5xl mb-4 block">🎓</span>
+                            <h3 className="text-xl font-bold text-slate-800 mb-2">For the CUNY community</h3>
+                            <p className="text-slate-500 mb-6 max-w-md mx-auto">
+                                The CUNY feed and Board are for CUNY students, faculty, and staff.
+                                {isLoggedIn
+                                    ? " You're signed in with a personal email. Sign out and sign in with your CUNY email (it ends in cuny.edu) to see them."
+                                    : " Sign in with your CUNY email (it ends in cuny.edu) to see them."}
+                            </p>
+                            {!isLoggedIn && (
+                                <Link href="/login"
+                                    className="inline-block bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl shadow-lg transition-all">
+                                    Sign in
+                                </Link>
+                            )}
+                            <p className="text-sm text-slate-400 mt-6">
+                                Not part of CUNY?{" "}
+                                <button onClick={() => changeSide("nyc")} className="text-blue-600 font-bold hover:underline">See NYC Civic</button>
+                            </p>
+                        </div>
+                    )}
+
                     {/* CUNY side: college events and research. */}
-                    <div className={side === "cuny" && cunyView === "feed" ? "" : "hidden"}>
+                    <div className={side === "cuny" && isCuny && cunyView === "feed" ? "" : "hidden"}>
     
     
                         {/* CUNY FEED: college events and research in one list. Read only. */}
@@ -783,7 +815,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                        </div>
 
                     {/* BOARD: community posts (Need / Offer). The original hub, now in its own tab. */}
-            <div className={side === "cuny" && cunyView === "board" ? "" : "hidden"}>
+            <div className={side === "cuny" && isCuny && cunyView === "board" ? "" : "hidden"}>
                         {/* BOARD LAYOUT: filters on the left, posts on the right, same as the CUNY feed */}
                         <div className={posts.length > 0 ? "grid md:grid-cols-[220px_1fr] gap-6" : ""}>
 
