@@ -15,7 +15,7 @@ import ProfileModal, {ContactProfile} from "@/components/ProfileModal";
 interface CollaborationPost {
     id: string;
     author_id: string;
-    post_type: "Need" | "Offer";
+    post_type: PostType;
     title: string;
     description: string;
     focus_area: string;
@@ -74,6 +74,17 @@ interface FeedItem {
     type: string;
 }
 
+// Every post type the Board accepts, with how it looks.
+// Must match the check in db/migrations/001_expand_collaboration_post_types.sql
+const POST_TYPES = {
+    Need:         { label: "Seeking Help",             chip: "Needs",        emoji: "🔴", badge: "bg-rose-100 text-rose-700",       text: "text-rose-600" },
+    Offer:        { label: "Offering Help",            chip: "Offers",       emoji: "🟢", badge: "bg-emerald-100 text-emerald-700", text: "text-emerald-600" },
+    Research:     { label: "Research",                 chip: "Research",     emoji: "🔬", badge: "bg-violet-100 text-violet-700",   text: "text-violet-600" },
+    Participants: { label: "Looking for Participants", chip: "Participants", emoji: "📋", badge: "bg-amber-100 text-amber-700",     text: "text-amber-600" },
+    Showcase:     { label: "Showcase",                 chip: "Showcase",     emoji: "✨", badge: "bg-blue-100 text-blue-700",       text: "text-blue-600" },
+} as const;
+type PostType = keyof typeof POST_TYPES;
+
 // --- TOOLTIP COMPONENT FOR PROGRESSIVE DISCLOSURE ---
 const InfoTooltip = ({ text }: { text: string }) => {
     return (
@@ -101,7 +112,7 @@ export default function CollaborationHub() {
     const [isLoading, setIsLoading] = useState(true);
 
     // Filter State
-    const [typeFilter, setTypeFilter] = useState<"All" | "Need" | "Offer">("All");
+    const [typeFilter, setTypeFilter] = useState<"All" | PostType>("All");
     // Board filters: focus areas checked and search text, same idea as the CUNY feed
     const [pickedFocus, setPickedFocus] = useState<string[]>([]);
     const [boardSearch, setBoardSearch] = useState("");
@@ -428,7 +439,7 @@ const toggleCard = (item: FeedItem, key: string) => {
               contact_domains ( domains ( domain_name ) )
             )
           `)
-                    .eq('contacts.is_public', true) // <-- Ensure author directory card is active
+                    .eq('contacts.is_public', true) 
                     .gt('expires_at', new Date().toISOString())
                     .order('created_at', {ascending: false});
 
@@ -467,6 +478,9 @@ const toggleCard = (item: FeedItem, key: string) => {
     // How many posts each focus area has. Shown next to each checkbox.
     const focusCounts: Record<string, number> = {};
     for (const post of posts) focusCounts[post.focus_area] = (focusCounts[post.focus_area] ?? 0) + 1;
+    // How many posts each type has. Shown next to each type in the filters.
+    const postTypeCounts: Record<string, number> = {};
+    for (const post of posts) postTypeCounts[post.post_type] = (postTypeCounts[post.post_type] ?? 0) + 1;
 
     // Open "Create Post" 
     const openCreateWith = (focus: string) => {
@@ -526,7 +540,7 @@ const toggleCard = (item: FeedItem, key: string) => {
         }
     };
 
-    // --- DELETE POST LOGIC ---
+    // --- DELETE POST  ---
     const handleDeletePost = async (postId: string) => {
         const isConfirmed = window.confirm("Are you sure you want to delete this post? This cannot be undone.");
         if (!isConfirmed) return;
@@ -701,7 +715,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                                     )}
                                 </aside>
 
-                                        {/* RIGHT: time sections by default, one plain list when filtering */}
+     {/* RIGHT: time sections by default, one plain list when filtering */}
         <div className="min-w-0">
             {isFiltering ? (
                 <>
@@ -756,7 +770,6 @@ const toggleCard = (item: FeedItem, key: string) => {
                         <div className={posts.length > 0 ? "grid md:grid-cols-[220px_1fr] gap-6" : ""}>
 
                             {/* FILTERS. On phones this sits on top of the posts. */}
-                            {/* FILTERS. On phones this sits on top of the posts. */}
                             {(posts.length > 0 || tourStep === 1) && (
                             <aside className={`relative self-start text-sm transition-all duration-300 ${tourStep === 1 ? 'z-[100] bg-white p-4 rounded-2xl shadow-2xl ring-4 ring-blue-400/50' : 'bg-white p-4 rounded-2xl border border-slate-200 shadow-sm'}`}>
                                 <input
@@ -766,16 +779,19 @@ const toggleCard = (item: FeedItem, key: string) => {
                                     className="w-full border border-slate-200 rounded-lg px-3 py-2 mb-4 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
                                 />
 
-                                <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Show</p>
-                                <div className="flex flex-wrap gap-2 mb-5">
-                                    {(["All", "Need", "Offer"] as const).map((t) => (
-                                        <button key={t}
-                                            onClick={() => setTypeFilter(t)}
-                                            className={`px-3 py-1 rounded-full font-bold transition-all ${typeFilter === t ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-500 hover:text-slate-700"}`}>
-                                            {t === "All" ? "All" : t === "Need" ? "Needs" : "Offers"}
-                                        </button>
-                                    ))}
-                                </div>
+                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Type</p>
+                                    <div className="space-y-1 mb-5">
+                                        {(["All", ...Object.keys(POST_TYPES)] as ("All" | PostType)[]).map((t) => (
+                                            <button key={t}
+                                                onClick={() => setTypeFilter(t)}
+                                                className={`w-full flex items-center justify-between px-2 py-1 rounded-lg transition-colors ${typeFilter === t ? "bg-slate-800 text-white font-bold" : "text-slate-700 hover:bg-slate-100"}`}>
+                                                <span>{t === "All" ? "All" : `${POST_TYPES[t].emoji} ${POST_TYPES[t].chip}`}</span>
+                                                <span className={typeFilter === t ? "text-slate-300" : "text-slate-400"}>
+                                                    {t === "All" ? posts.length : postTypeCounts[t] ?? 0}
+                                                </span>
+                                            </button>
+                                        ))}
+                                    </div>
 
                                 <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Focus area</p>
                                 <div className="space-y-1 mb-5">
@@ -866,10 +882,10 @@ const toggleCard = (item: FeedItem, key: string) => {
                                     {/* Left Column: Context & Author */}
                                     <div
                                         className="md:w-1/3 shrink-0 flex flex-col items-start border-b md:border-b-0 md:border-r border-slate-100 pb-4 md:pb-0 md:pr-6">
-                    <span
-                        className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest mb-4 ${post.post_type === 'Need' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                      {post.post_type === 'Need' ? '🔴 Seeking Help' : '🟢 Offering Help'}
-                    </span>
+                                        <span
+                                            className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest mb-4 ${POST_TYPES[post.post_type].badge}`}>
+                                            {POST_TYPES[post.post_type].emoji} {POST_TYPES[post.post_type].label}
+                                        </span>
                                         <h4 className="font-bold text-slate-800 text-lg leading-tight mb-1">{post.author.name}</h4>
                                         <p className="text-sm font-medium text-slate-500">{post.author.role_title || "Civic Leader"}</p>
                                         <p className="text-xs font-bold text-slate-400 uppercase mt-1">📍 {post.campus || post.author.campus || "NYC"}</p>
@@ -1015,18 +1031,18 @@ const toggleCard = (item: FeedItem, key: string) => {
                             )}
 
                             <div className="grid grid-cols-2 gap-4">
+                                    <div className="col-span-2"></div>
                                 <div>
                                     <label className="block text-xs font-bold text-slate-700 mb-1">Post Type</label>
-                                    <div className="flex bg-slate-100 p-1 rounded-lg">
-                                        <button type="button"
-                                                onClick={() => setFormData({...formData, post_type: "Need"})}
-                                                className={`flex-1 py-2 text-sm font-bold rounded ${formData.post_type === "Need" ? "bg-white text-rose-600 shadow-sm" : "text-slate-500"}`}>Need
-                                        </button>
-                                        <button type="button"
-                                                onClick={() => setFormData({...formData, post_type: "Offer"})}
-                                                className={`flex-1 py-2 text-sm font-bold rounded ${formData.post_type === "Offer" ? "bg-white text-emerald-600 shadow-sm" : "text-slate-500"}`}>Offer
-                                        </button>
-                                    </div>
+                                        <div className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-lg">
+                                            {(Object.keys(POST_TYPES) as PostType[]).map((t) => (
+                                                <button key={t} type="button"
+                                                    onClick={() => setFormData({ ...formData, post_type: t })}
+                                                    className={`flex-1 px-2 py-2 text-xs font-bold rounded whitespace-nowrap transition-colors ${formData.post_type === t ? `bg-white shadow-sm ${POST_TYPES[t].text}` : "text-slate-500"}`}>
+                                                    {t}
+                                                </button>
+                                            ))}
+                                        </div>
                                 </div>
                                 <div>
                                     <label className="block text-xs font-bold text-slate-700 mb-1">Primary Focus
@@ -1106,8 +1122,8 @@ const toggleCard = (item: FeedItem, key: string) => {
                                     <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Preview</p>
                                     <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50">
                                         <div className="flex items-center gap-2 mb-2">
-                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest ${formData.post_type === "Need" ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"}`}>
-                                                {formData.post_type === "Need" ? "🔴 Seeking Help" : "🟢 Offering Help"}
+                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-colors duration-300 ${POST_TYPES[formData.post_type as PostType].badge}`}>
+                                                {POST_TYPES[formData.post_type as PostType].emoji} {POST_TYPES[formData.post_type as PostType].label}
                                             </span>
                                             <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded">{formData.focus_area}</span>
                                         </div>
