@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { createClient } from "@/utils/supabase/client";
+import Link from "next/link";
 
 // One comment as it comes back from Supabase, with the author's name joined from contacts
 interface Comment {
@@ -84,22 +85,43 @@ export default function PostComments({ postId, postAuthorId, myContactId }: Prop
   const canDelete = (c: Comment) =>
     myContactId !== null && (c.author_id === myContactId || postAuthorId === myContactId);
 
+  // "timestamp. Using as a reference Reddit and Hacker News.
+  const timeAgo = (iso: string) => {
+    const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+    if (mins < 1) return "just now";
+    if (mins < 60) return `${mins}m ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    if (days < 7) return `${days}d ago`;
+    return new Date(iso).toLocaleDateString();
+  };
+
+  // Two initials for the small circle next to each name, like the research cards in the feed
+  const initials = (name: string | undefined) =>
+    (name ?? "?").split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+
   const renderComment = (c: Comment, isReply: boolean) => (
-    <div key={c.id} className={isReply ? "pl-4 border-l-2 border-slate-100" : ""}>
-      <div className="flex items-baseline gap-2">
-        <span className="text-sm font-bold text-slate-800">{c.author?.name ?? "Someone"}</span>
-        <span className="text-xs text-slate-400">{new Date(c.created_at).toLocaleDateString()}</span>
+    <div key={c.id} className="flex gap-3">
+      <div className={`${isReply ? "w-6 h-6 text-[10px]" : "w-8 h-8 text-xs"} shrink-0 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center`}>
+        {initials(c.author?.name)}
       </div>
-      <p className="text-sm text-slate-600 whitespace-pre-wrap break-words">{c.body}</p>
-      <div className="flex gap-3 mt-1">
-        {!isReply && myContactId && (
-          <button type="button" onClick={() => setReplyTo(c)}
-            className="text-xs font-bold text-slate-400 hover:text-blue-600">Reply</button>
-        )}
-        {canDelete(c) && (
-          <button type="button" onClick={() => remove(c.id)}
-            className="text-xs font-bold text-slate-400 hover:text-rose-600">Delete</button>
-        )}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-baseline gap-2">
+          <span className="text-sm font-bold text-slate-800">{c.author?.name ?? "Someone"}</span>
+          <span className="text-xs text-slate-400">{timeAgo(c.created_at)}</span>
+        </div>
+        <p className="text-sm text-slate-700 mt-0.5 whitespace-pre-wrap break-words">{c.body}</p>
+        <div className="flex gap-3 mt-1">
+          {!isReply && myContactId && (
+            <button type="button" onClick={() => setReplyTo(c)}
+              className="text-xs font-bold text-slate-400 hover:text-blue-600">Reply</button>
+          )}
+          {canDelete(c) && (
+            <button type="button" onClick={() => remove(c.id)}
+              className="text-xs font-bold text-slate-400 hover:text-rose-600">Delete</button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -117,12 +139,20 @@ export default function PostComments({ postId, postAuthorId, myContactId }: Prop
             <p className="text-sm text-slate-400">No comments yet. Start the conversation.</p>
           )}
 
-          {topLevel.map((c) => (
-            <div key={c.id} className="space-y-3">
-              {renderComment(c, false)}
-              {repliesTo(c.id).map((r) => renderComment(r, true))}
-            </div>
-          ))}
+          {/* One block per conversation */}
+          <div className="space-y-5">
+            {topLevel.map((c) => (
+              <div key={c.id}>
+                {renderComment(c, false)}
+                {/* Replies hang under the comment's circle, like a Reddit thread */}
+                {repliesTo(c.id).length > 0 && (
+                  <div className="ml-4 mt-3 pl-5 border-l-2 border-slate-100 space-y-3">
+                    {repliesTo(c.id).map((r) => renderComment(r, true))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
 
           {myContactId ? (
             <form onSubmit={send} className="space-y-2">
@@ -144,7 +174,12 @@ export default function PostComments({ postId, postAuthorId, myContactId }: Prop
               </div>
             </form>
           ) : (
-            <p className="text-xs text-slate-400">Create your profile to join the conversation.</p>
+              <div className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 bg-blue-50/50 border border-blue-100/70">
+                <p className="text-sm text-slate-600">Set up your profile to join the conversation.</p>
+                <Link href="/profile" className="shrink-0 text-sm font-bold text-blue-600 hover:underline">
+                  Create profile →
+                </Link>
+              </div>
           )}
         </div>
       )}
