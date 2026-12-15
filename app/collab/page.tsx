@@ -3,7 +3,8 @@ import Link from "next/link";
 import {useState, useEffect, useMemo} from "react";
 import {createClient} from "@/utils/supabase/client";
 import {INTEREST_BUCKETS} from "@/lib/taxonomy";
-import ProfileModal, {ContactProfile} from "@/components/ProfileModal";
+import {ContactProfile} from "@/components/ProfileModal";
+import BoardAuthorCard from "@/components/BoardAuthorCard";
 
 // --- INTERFACES ---
 
@@ -541,6 +542,23 @@ const toggleCard = (item: FeedItem, key: string) => {
     };
 
     // --- DELETE POST  ---
+
+    // Open the author's full profile. Logged-out users see the login prompt instead.
+    const openAuthorProfile = (post: CollaborationPost) => {
+        if (!isLoggedIn) {
+            setShowLoginPrompt(true);
+            return;
+        }
+        // Map the complex domain structure to a flat array for the ProfileModal
+        const mappedContact: ContactProfile = {
+            ...post.author,
+            domains: post.author.contact_domains?.map((cd) => (cd as {
+                domains: { domain_name: string }
+            }).domains.domain_name) || []
+        };
+        setInspectContact(mappedContact);
+    };
+
     const handleDeletePost = async (postId: string) => {
         const isConfirmed = window.confirm("Are you sure you want to delete this post? This cannot be undone.");
         if (!isConfirmed) return;
@@ -796,7 +814,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                                 <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Focus area</p>
                                 <div className="space-y-1 mb-5">
                                     {uniqueFocusAreas.map((focus) => (
-                                        <label key={focus} className="flex items-center justify-between gap-2 cursor-pointer">
+                                        <label key={focus} className="flex items-center justify-between gap-2 px-2 cursor-pointer">
                                             <span className="flex items-center gap-2">
                                                 <input type="checkbox"
                                                     checked={pickedFocus.includes(focus)}
@@ -886,29 +904,14 @@ const toggleCard = (item: FeedItem, key: string) => {
                                             className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest mb-4 ${POST_TYPES[post.post_type].badge}`}>
                                             {POST_TYPES[post.post_type].emoji} {POST_TYPES[post.post_type].label}
                                         </span>
-                                        <h4 className="font-bold text-slate-800 text-lg leading-tight mb-1">{post.author.name}</h4>
+                                        {/* Tap the author's name to see their full profile */}
+                                        <button type="button" onClick={() => openAuthorProfile(post)}
+                                            title="View profile"
+                                            className="text-left font-bold text-slate-800 text-lg leading-tight mb-1 hover:text-blue-600 hover:underline transition-colors">
+                                            {post.author.name}
+                                        </button>
                                         <p className="text-sm font-medium text-slate-500">{post.author.role_title || "Civic Leader"}</p>
                                         <p className="text-xs font-bold text-slate-400 uppercase mt-1">📍 {post.campus || post.author.campus || "NYC"}</p>
-
-                                        <button
-                                            onClick={() => {
-                                                if (!isLoggedIn) {
-                                                    setShowLoginPrompt(true);
-                                                    return;
-                                                }
-                                                // Map the complex domain structure to a flat array for the ProfileModal
-                                                const mappedContact: ContactProfile = {
-                                                    ...post.author,
-                                                    domains: post.author.contact_domains?.map((cd) => (cd as {
-                                                        domains: { domain_name: string }
-                                                    }).domains.domain_name) || []
-                                                };
-                                                setInspectContact(mappedContact);
-                                            }}
-                                            className="mt-6 w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 rounded-lg text-sm transition-colors"
-                                        >
-                                            Inspect Profile
-                                        </button>
                                     </div>
 
                                     {/* Right Column: The Post Content */}
@@ -967,7 +970,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                     {tourStep === 2 && (
                         <div className="absolute top-0 right-0 -mt-4 bg-white rounded-xl shadow-xl p-5 w-80 z-[101] animate-in fade-in slide-in-from-right-4 border border-blue-100">
                             <h3 className="font-bold text-blue-900 mb-2">2. Browse & Connect</h3>
-                            <p className="text-sm text-slate-600 mb-4">Review active posts. You can inspect the author's full profile or click "Express Interest" to email them directly.</p>
+                            <p className="text-sm text-slate-600 mb-4">Review active posts. Tap the author's name to see their profile, or click "Express Interest" to email them directly.</p>
                             <div className="flex justify-between items-center">
                                 <span className="text-xs font-semibold text-slate-400">Step 2 of 3</span>
                                 <div className="flex gap-2">
@@ -1142,11 +1145,10 @@ const toggleCard = (item: FeedItem, key: string) => {
           INSPECT PROFILE MODAL (Reused!)
           ========================================== */}
             {inspectContact && (
-                <ProfileModal
+                <BoardAuthorCard
                     contact={inspectContact}
                     onClose={() => setInspectContact(null)}
-                    showGraph={false} // No graph needed on the hub page
-                    onSaveContact={async (id) => {
+                    onSave={async (id) => {
                         try {
                             const supabase = createClient();
                             const { data: { user } } = await supabase.auth.getUser();
