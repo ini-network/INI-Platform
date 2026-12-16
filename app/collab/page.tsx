@@ -376,7 +376,7 @@ const toggleCard = (item: FeedItem, key: string) => {
         post_type: "Need",
         title: "",
         description: "",
-        focus_area: "Technology, Data & Innovation",
+        focus_area: "Tech & Data",
         campus: "",
         duration_days: "14"
     });
