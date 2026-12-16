@@ -20,6 +20,7 @@ interface CollaborationPost {
     id: string;
     author_id: string;
     post_type: PostType;
+    side: "cuny" | "nyc";
     title: string;
     description: string;
     focus_area: string;
@@ -78,16 +79,37 @@ interface FeedItem {
     type: string;
 }
 
-// Every post type the Board accepts, with how it looks.
-// Must match the check in db/migrations/001_expand_collaboration_post_types.sql
+// Post types for the Board. Each type has a dot color for its tag
+// and the side where it can be posted: "cuny", "nyc" or "both".
 const POST_TYPES = {
-    Need:         { label: "Seeking Help",             chip: "Needs",        emoji: "🔴", badge: "bg-rose-100 text-rose-700",       text: "text-rose-600" },
-    Offer:        { label: "Offering Help",            chip: "Offers",       emoji: "🟢", badge: "bg-emerald-100 text-emerald-700", text: "text-emerald-600" },
-    Research:     { label: "Research",                 chip: "Research",     emoji: "🔬", badge: "bg-violet-100 text-violet-700",   text: "text-violet-600" },
-    Participants: { label: "Looking for Participants", chip: "Participants", emoji: "📋", badge: "bg-amber-100 text-amber-700",     text: "text-amber-600" },
-    Showcase:     { label: "Showcase",                 chip: "Showcase",     emoji: "✨", badge: "bg-blue-100 text-blue-700",       text: "text-blue-600" },
+    Need:         { label: "Seeking Help",             chip: "Needs",        dot: "bg-rose-500",    side: "cuny" },
+    Offer:        { label: "Offering Help",            chip: "Offers",       dot: "bg-emerald-500", side: "cuny" },
+    Participants: { label: "Looking for Participants", chip: "Participants", dot: "bg-amber-500",   side: "cuny" },
+    Showcase:     { label: "Showcase",                 chip: "Showcase",     dot: "bg-blue-500",    side: "cuny" },
+    Research:     { label: "Research",                 chip: "Research",     dot: "bg-violet-500",  side: "both" },
+    Internship:   { label: "Internship",               chip: "Internships",  dot: "bg-sky-500",     side: "nyc" },
+    Job:          { label: "Job",                      chip: "Jobs",         dot: "bg-slate-500",   side: "nyc" },
+    Volunteer:    { label: "Volunteer",                chip: "Volunteer",    dot: "bg-green-500",   side: "nyc" },
+    Hackathon:    { label: "Hackathon",                chip: "Hackathons",   dot: "bg-orange-500",  side: "nyc" },
+    Scholarship:  { label: "Scholarship",              chip: "Scholarships", dot: "bg-pink-500",    side: "nyc" },
 } as const;
 type PostType = keyof typeof POST_TYPES;
+
+// Small tag for a post type: neutral pill with a colored dot.
+function TypeTag({type}: {type: PostType}) {
+    const t = POST_TYPES[type];
+    return (
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-700">
+            <span className={`w-1.5 h-1.5 rounded-full ${t.dot}`}/>
+            {t.label}
+        </span>
+    );
+}
+// Types that can be posted on a side: its own types plus the shared ones.
+function typesFor(side: string) {
+    return (Object.keys(POST_TYPES) as PostType[])
+        .filter((t) => POST_TYPES[t].side === side || POST_TYPES[t].side === "both");
+}
 
 // --- TOOLTIP COMPONENT FOR PROGRESSIVE DISCLOSURE ---
 const InfoTooltip = ({ text }: { text: string }) => {
@@ -112,7 +134,7 @@ const InfoTooltip = ({ text }: { text: string }) => {
  */
 export default function CollaborationHub() {
     // Feed State
-    const [posts, setPosts] = useState<CollaborationPost[]>([]);
+    const [allPosts, setPosts] = useState<CollaborationPost[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
     // Filter State
@@ -123,6 +145,8 @@ export default function CollaborationHub() {
 
 // Two main tabs (CUNY, NYC Civic). Inside CUNY there are two views: the feed and the Board.
 const [side, setSide] = useState<"cuny" | "nyc">("cuny");
+// Posts for the current tab. allPosts holds every post the user is allowed to see.
+const posts = useMemo(() => allPosts.filter((p) => p.side === side), [allPosts, side]);
 const [cunyView, setCunyView] = useState<"feed" | "board">("feed");
 
 // Keep where you are in the URL (?tab=nyc or ?tab=board) so a refresh or a shared link lands there
@@ -139,10 +163,26 @@ useEffect(() => {
     if (tab === "board") setCunyView("board");
 }, []);
 
-const changeSide = (s: "cuny" | "nyc") => {
-    setSide(s);
-    syncUrl(s === "nyc" ? "nyc" : cunyView === "board" ? "board" : null);
-};
+    const changeSide = (s: "cuny" | "nyc") => {
+        setSide(s);
+        // Each side has its own post types, so reset the filter and pick a valid type for the form
+        setTypeFilter("All");
+        setFormData((prev) => ({ ...prev, post_type: typesFor(s)[0] }));
+        syncUrl(s === "nyc" ? "nyc" : cunyView === "board" ? "board" : null);
+    };
+    // Board text for each side. CUNY is about finding teammates, NYC is about sharing opportunities.
+    const BOARD_COPY = {
+        cuny: {
+            title: "Working on something?",
+            pitch: "Your next teammate is at another CUNY campus. Pick an area and tell them what you're building.",
+            button: "Team up",
+        },
+        nyc: {
+            title: "Know about an opportunity?",
+            pitch: "Share a hackathon, internship, or volunteer spot with other New Yorkers. Pick an area to start.",
+            button: "Share it",
+        },
+    };
 
 const changeCunyView = (v: "feed" | "board") => {
     setCunyView(v);
@@ -519,6 +559,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                 .insert([{
                     author_id: formData.author_id,
                     post_type: formData.post_type,
+                    side: side,
                     title: formData.title,
                     description: formData.description,
                     focus_area: formData.focus_area,
@@ -650,8 +691,8 @@ const toggleCard = (item: FeedItem, key: string) => {
                         </div>
                     </div>
 
-            {/* CUNY SUB-TABS: the feed (events and research) and the Board (community posts) */}
-            {side === "cuny" && isCuny && (
+            {/* SUB-TABS: the feed and the Board, on both sides. CUNY side only for CUNY members. */}
+            {(side === "nyc" || isCuny) && (
                 <div className="flex justify-center gap-8 mb-6 border-b border-slate-200">
                     {([
                         { id: "feed", label: "Feed" },
@@ -666,7 +707,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                 </div>
             )}
                     {/* NYC side: city jobs and internships, open to everyone */}
-                    {side === "nyc" && <NycFeed />}
+                    {side === "nyc" && cunyView === "feed" && <NycFeed />}
 
                     {/* CUNY side is for the CUNY community. Shown only after we know the visitor isn't signed in with a CUNY email. */}
                     {side === "cuny" && authChecked && !isCuny && (
@@ -813,7 +854,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                        </div>
 
                     {/* BOARD: community posts (Need / Offer). The original hub, now in its own tab. */}
-            <div className={side === "cuny" && isCuny && cunyView === "board" ? "" : "hidden"}>
+            <div className={cunyView === "board" && (side === "nyc" || isCuny) ? "" : "hidden"}>
                         {/* BOARD LAYOUT: filters on the left, posts on the right, same as the CUNY feed */}
                         <div className={posts.length > 0 ? "grid md:grid-cols-[220px_1fr] gap-6" : ""}>
 
@@ -829,11 +870,14 @@ const toggleCard = (item: FeedItem, key: string) => {
 
                                     <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Type</p>
                                     <div className="space-y-1 mb-5">
-                                        {(["All", ...Object.keys(POST_TYPES)] as ("All" | PostType)[]).map((t) => (
+                                        {(["All", ...typesFor(side)] as ("All" | PostType)[]).map((t) => (
                                             <button key={t}
                                                 onClick={() => setTypeFilter(t)}
                                                 className={`w-full flex items-center justify-between px-2 py-1 rounded-lg transition-colors ${typeFilter === t ? "bg-slate-800 text-white font-bold" : "text-slate-700 hover:bg-slate-100"}`}>
-                                                <span>{t === "All" ? "All" : `${POST_TYPES[t].emoji} ${POST_TYPES[t].chip}`}</span>
+                                                <span className="flex items-center gap-2">
+                                                    {t !== "All" && <span className={`w-1.5 h-1.5 rounded-full ${POST_TYPES[t].dot}`} />}
+                                                    {t === "All" ? "All" : POST_TYPES[t].chip}
+                                                </span>
                                                 <span className={typeFilter === t ? "text-slate-300" : "text-slate-400"}>
                                                     {t === "All" ? posts.length : postTypeCounts[t] ?? 0}
                                                 </span>
@@ -891,8 +935,8 @@ const toggleCard = (item: FeedItem, key: string) => {
                                             /* Board is empty: show the areas people can post about (like YC's Requests for Startups), then the invite */
                                             <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm">
                                                 <div className="text-center mb-8">
-                                                    <h3 className="text-xl font-bold text-slate-800 mb-2">Working on something?</h3>
-                                                    <p className="inline-block text-sm font-bold text-blue-700 bg-blue-50 border border-blue-100 px-4 py-2 rounded-full">Your next teammate is at another CUNY campus. Pick an area and tell them what you're building.</p>
+                                                    <h3 className="text-xl font-bold text-slate-800 mb-2">{BOARD_COPY[side].title}</h3>
+                                                    <p className="inline-block text-sm font-bold text-blue-700 bg-blue-50 border border-blue-100 px-4 py-2 rounded-full">{BOARD_COPY[side].pitch}</p>
                                                 </div>
 
 
@@ -911,7 +955,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                                                 <div className="text-center">
                                                     <button onClick={() => { if (!isLoggedIn) { setShowLoginPrompt(true); } else { setIsCreateOpen(true); } }}
                                                         className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl shadow-lg transition-all">
-                                                        Team up
+                                                        {BOARD_COPY[side].button}
                                                     </button>
                                                 </div>
                                             </div>
@@ -930,10 +974,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                                     {/* Left Column: Context & Author */}
                                     <div
                                         className="md:w-1/3 shrink-0 flex flex-col items-start border-b md:border-b-0 md:border-r border-slate-100 pb-4 md:pb-0 md:pr-6">
-                                        <span
-                                            className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest mb-4 ${POST_TYPES[post.post_type].badge}`}>
-                                            {POST_TYPES[post.post_type].emoji} {POST_TYPES[post.post_type].label}
-                                        </span>
+                                        <div className="mb-4"><TypeTag type={post.post_type} /></div>
                                         {/* Tap the author's name to see their full profile */}
                                         <button type="button" onClick={() => openAuthorProfile(post)}
                                             title="View profile"
@@ -1069,11 +1110,14 @@ const toggleCard = (item: FeedItem, key: string) => {
                                 <div>
                                     <label className="block text-xs font-bold text-slate-700 mb-1">Post Type</label>
                                         <div className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-lg">
-                                            {(Object.keys(POST_TYPES) as PostType[]).map((t) => (
+                                            {typesFor(side).map((t) => (
                                                 <button key={t} type="button"
                                                     onClick={() => setFormData({ ...formData, post_type: t })}
-                                                    className={`flex-1 px-2 py-2 text-xs font-bold rounded whitespace-nowrap transition-colors ${formData.post_type === t ? `bg-white shadow-sm ${POST_TYPES[t].text}` : "text-slate-500"}`}>
-                                                    {t}
+                                                    className={`flex-1 px-2 py-2 text-xs font-bold rounded whitespace-nowrap transition-colors ${formData.post_type === t ? "bg-white shadow-sm text-slate-900" : "text-slate-500"}`}>
+                                                    <span className="inline-flex items-center gap-1.5">
+                                                        <span className={`w-1.5 h-1.5 rounded-full ${POST_TYPES[t].dot}`} />
+                                                        {POST_TYPES[t].label}
+                                                    </span>
                                                 </button>
                                             ))}
                                         </div>
@@ -1093,7 +1137,9 @@ const toggleCard = (item: FeedItem, key: string) => {
                                 <label className="block text-xs font-bold text-slate-700 mb-1">Headline</label>
                                 <input required value={formData.title}
                                        onChange={e => setFormData({...formData, title: e.target.value})}
-                                       placeholder={formData.post_type === "Need" ? "e.g., Seeking UI Developer for Civic Tech Project" : "e.g., Offering Free Mapping Workshops for CUNY Orgs"}
+                                        placeholder={side === "nyc"
+                                            ? "e.g., Weekend civic hackathon in Brooklyn, all levels welcome"
+                                            : formData.post_type === "Need" ? "e.g., Seeking UI Developer for Civic Tech Project" : "e.g., Offering Free Mapping Workshops for CUNY Orgs"}
                                        className="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"/>
                             </div>
 
@@ -1156,9 +1202,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                                     <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Preview</p>
                                     <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50">
                                         <div className="flex items-center gap-2 mb-2">
-                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-colors duration-300 ${POST_TYPES[formData.post_type as PostType].badge}`}>
-                                                {POST_TYPES[formData.post_type as PostType].emoji} {POST_TYPES[formData.post_type as PostType].label}
-                                            </span>
+                                            <TypeTag type={formData.post_type as PostType} />
                                             <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded">{formData.focus_area}</span>
                                         </div>
                                         <h4 className="font-bold text-slate-900">{formData.title || "Your headline"}</h4>
