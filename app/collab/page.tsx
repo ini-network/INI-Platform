@@ -649,19 +649,21 @@ const toggleCard = (item: FeedItem, key: string) => {
                             <p className="text-slate-500 font-medium mt-1">Discover calls for collaboration or offer
                                 your expertise.</p>
                         </div>
-                        <button
-                            onClick={() => {
-                                if (!isLoggedIn) {
-                                    setShowLoginPrompt(true);
-                                } else {
-                                    setIsCreateOpen(true);
-                                }
-                            }}
-                            className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl shadow-lg transition-all hover:shadow-xl hover:-translate-y-0.5"
-                        >
-                            + Create Post
-                        </button>
-                        
+                        {/* Only where the user can post: NYC for everyone, CUNY for CUNY members */}
+                        {(side === "nyc" || isCuny) && (
+                            <button
+                                onClick={() => {
+                                    if (!isLoggedIn) {
+                                        setShowLoginPrompt(true);
+                                    } else {
+                                        setIsCreateOpen(true);
+                                    }
+                                }}
+                                className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl shadow-lg transition-all hover:shadow-xl hover:-translate-y-0.5"
+                            >
+                                + Create Post
+                            </button>
+                        )}
                         {tourStep === 3 && (
                             <div className="absolute top-full right-0 mt-4 bg-white rounded-xl shadow-xl p-5 w-80 z-[101] animate-in fade-in slide-in-from-top-4 border border-blue-100 text-left">
                                 <h3 className="font-bold text-blue-900 mb-2 flex items-center gap-2"><span>📢</span> 3. Share With The Network</h3>
