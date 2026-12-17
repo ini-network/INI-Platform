@@ -66,17 +66,8 @@ alter table public.collaboration_posts
 drop constraint if exists collaboration_posts_post_type_check;
 
 alter table public.collaboration_posts
-add constraint collaboration_posts_post_type_check check (
-    post_type in (
-        'Need',
-        'Offer',
-        'Research',
-        'Participants',
-        'Showcase',
-        'Internship',
-        'Job',
-        'Volunteer',
-        'Hackathon',
-        'Scholarship'
-    )
-);
+    add constraint collaboration_posts_post_type_check
+    check (post_type in (
+        'Need', 'Offer', 'Research', 'Participants', 'Showcase', 'SeekingStudents', 'Club',
+        'Internship', 'Job', 'Volunteer', 'Hackathon', 'Scholarship'
+    ));

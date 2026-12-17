@@ -10,6 +10,8 @@ export const POST_TYPES = {
     Volunteer:    { label: "Volunteer",                chip: "Volunteer",    dot: "bg-green-500",   side: "nyc" },
     Hackathon:    { label: "Hackathon",                chip: "Hackathons",   dot: "bg-orange-500",  side: "nyc" },
     Scholarship:  { label: "Scholarship",              chip: "Scholarships", dot: "bg-pink-500",    side: "nyc" },
+    SeekingStudents: { label: "Seeking Students",      chip: "Seeking Students", dot: "bg-teal-500", side: "cuny" },
+    Club:         { label: "Club",                     chip: "Clubs",        dot: "bg-fuchsia-500",   side: "cuny" },
 } as const;
 export type PostType = keyof typeof POST_TYPES;
 
