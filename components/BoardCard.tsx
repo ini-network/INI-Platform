@@ -10,6 +10,7 @@ export type BoardCardPost = {
     campus: string | null;
     expires_at: string;
     author: { name: string; campus: string | null };
+    post_comments?: { count: number }[];
 };
 
 /**
@@ -28,10 +29,12 @@ export default function BoardCard({ post, onOpen }: { post: BoardCardPost; onOpe
                 {post.author.name} · {post.campus || post.author.campus || "NYC"}
             </p>
             <p className="text-sm text-slate-600 leading-relaxed line-clamp-2">{post.description}</p>
-            <div className="mt-auto pt-2 border-t border-slate-100 flex justify-between gap-3 text-xs text-slate-400">
-                <span className="truncate">{post.focus_area}</span>
-                <span className="shrink-0">Until {until}</span>
-            </div>
+        <div className="mt-auto pt-2 border-t border-slate-100 flex justify-between gap-3 text-xs text-slate-400">
+          <span className="truncate">{post.focus_area}</span>
+          <span className="shrink-0">
+            💬 {post.post_comments?.[0]?.count ?? 0} · Until {until}
+          </span>
+        </div>
         </button>
     );
 }

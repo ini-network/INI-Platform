@@ -458,7 +458,8 @@ const toggleCard = (item: FeedItem, key: string) => {
             author:contacts!inner (
               id, name, campus, role_title, affiliation, capabilities, notes, email_contact,
               contact_domains ( domains ( domain_name ) )
-            )
+            ),
+            post_comments(count)
           `)
                     .eq('contacts.is_public', true) 
                     .gt('expires_at', new Date().toISOString())
