@@ -10,7 +10,9 @@ import PostComments from "@/components/PostComments";
 import NycFeed from "@/components/NycFeed";
 import CivicFeedIntro from "@/components/CivicFeedIntro";
 import CivicFeedHeader from "@/components/CivicFeedHeader";
-
+import {POST_TYPES, type PostType, TypeTag, typesFor} from "@/lib/postTypes";
+import BoardCard from "@/components/BoardCard";
+import PostModal from "@/components/PostModal";
 // --- INTERFACES ---
 
 /**
@@ -81,38 +83,6 @@ interface FeedItem {
     type: string;
 }
 
-// Post types for the Board. Each type has a dot color for its tag
-// and the side where it can be posted: "cuny", "nyc" or "both".
-const POST_TYPES = {
-    Need:         { label: "Seeking Help",             chip: "Needs",        dot: "bg-rose-500",    side: "cuny" },
-    Offer:        { label: "Offering Help",            chip: "Offers",       dot: "bg-emerald-500", side: "cuny" },
-    Participants: { label: "Looking for Participants", chip: "Participants", dot: "bg-amber-500",   side: "cuny" },
-    Showcase:     { label: "Showcase",                 chip: "Showcase",     dot: "bg-blue-500",    side: "cuny" },
-    Research:     { label: "Research",                 chip: "Research",     dot: "bg-violet-500",  side: "both" },
-    Internship:   { label: "Internship",               chip: "Internships",  dot: "bg-sky-500",     side: "nyc" },
-    Job:          { label: "Job",                      chip: "Jobs",         dot: "bg-slate-500",   side: "nyc" },
-    Volunteer:    { label: "Volunteer",                chip: "Volunteer",    dot: "bg-green-500",   side: "nyc" },
-    Hackathon:    { label: "Hackathon",                chip: "Hackathons",   dot: "bg-orange-500",  side: "nyc" },
-    Scholarship:  { label: "Scholarship",              chip: "Scholarships", dot: "bg-pink-500",    side: "nyc" },
-} as const;
-type PostType = keyof typeof POST_TYPES;
-
-// Small tag for a post type: neutral pill with a colored dot.
-function TypeTag({type}: {type: PostType}) {
-    const t = POST_TYPES[type];
-    return (
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-700">
-            <span className={`w-1.5 h-1.5 rounded-full ${t.dot}`}/>
-            {t.label}
-        </span>
-    );
-}
-// Types that can be posted on a side: its own types plus the shared ones.
-function typesFor(side: string) {
-    return (Object.keys(POST_TYPES) as PostType[])
-        .filter((t) => POST_TYPES[t].side === side || POST_TYPES[t].side === "both");
-}
-
 // --- TOOLTIP COMPONENT FOR PROGRESSIVE DISCLOSURE ---
 const InfoTooltip = ({ text }: { text: string }) => {
     return (
@@ -150,6 +120,11 @@ const [side, setSide] = useState<"cuny" | "nyc">("cuny");
 // Posts for the current tab. allPosts holds every post the user is allowed to see.
 const posts = useMemo(() => allPosts.filter((p) => p.side === side), [allPosts, side]);
 const [cunyView, setCunyView] = useState<"feed" | "board">("feed");
+
+// The post open in the modal (null when none), and whether the Board's Filters panel is open
+const [openPostId, setOpenPostId] = useState<string | null>(null);
+const [filtersOpen, setFiltersOpen] = useState(false);
+const openPost = allPosts.find((p) => p.id === openPostId);
 
 // Keep where you are in the URL (?tab=nyc or ?tab=board) so a refresh or a shared link lands there
 const syncUrl = (tab: string | null) => {
@@ -546,6 +521,9 @@ const toggleCard = (item: FeedItem, key: string) => {
     const postTypeCounts: Record<string, number> = {};
     for (const post of posts) postTypeCounts[post.post_type] = (postTypeCounts[post.post_type] ?? 0) + 1;
 
+    // How many filters are on, shown on the Filters button
+    const activeFilters = (typeFilter !== "All" ? 1 : 0) + pickedFocus.length;
+
     // Open "Create Post" 
     const openCreateWith = (focus: string) => {
         if (!isLoggedIn) { setShowLoginPrompt(true); return; }
@@ -622,6 +600,17 @@ const toggleCard = (item: FeedItem, key: string) => {
         };
         setInspectContact(mappedContact);
     };
+    // Opens an email to the post author. Logged-out users see the login prompt instead.
+    const expressInterest = (post: CollaborationPost) => {
+        if (!isLoggedIn) { setShowLoginPrompt(true); return; }
+        if (!post.author.email_contact) {
+            alert(`No email address is listed for ${post.author.name}.`);
+            return;
+        }
+        const subject = encodeURIComponent(`Regarding your INI Network post: ${post.title}`);
+        const body = encodeURIComponent(`Hi ${post.author.name},\n\nI saw your post "${post.title}" on the INI Collaboration Hub and I'm very interested in discussing it further.\n\nBest,\n${myProfile?.name ?? "[Your Name]"}`);
+        window.location.href = `mailto:${post.author.email_contact}?subject=${subject}&body=${body}`;
+    };
 
     const handleDeletePost = async (postId: string) => {
         const isConfirmed = window.confirm("Are you sure you want to delete this post? This cannot be undone.");
@@ -672,7 +661,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                     onSwitch={changeSide}
                     onView={changeCunyView}
                 />
-                <div className="max-w-5xl mx-auto px-8 pb-8">
+                <div className="max-w-7xl mx-auto px-8 pb-8">
                     {/* NYC side: city jobs and internships, open to everyone */}
                     {side === "nyc" && cunyView === "feed" && <NycFeed />}
 
@@ -821,82 +810,84 @@ const toggleCard = (item: FeedItem, key: string) => {
                        </div>
 
                     {/* BOARD: community posts (Need / Offer). The original hub, now in its own tab. */}
-            <div className={cunyView === "board" && (side === "nyc" || isCuny) ? "" : "hidden"}>
-                        {/* Post button for the Board. The Board only shows where the user can post. */}
-                        <div className="relative flex justify-end mb-4">
-                            <button
-                                onClick={() => { if (!isLoggedIn) { setShowLoginPrompt(true); } else { setIsCreateOpen(true); } }}
-                                className={`bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-4 py-2 rounded-xl shadow-sm transition-all ${tourStep === 3 ? "relative z-[100] ring-4 ring-blue-400/50" : ""}`}>
-                                + Create Post
-                            </button>
-                            {tourStep === 3 && (
-                                <div className="absolute top-full right-0 mt-4 bg-white rounded-xl shadow-xl p-5 w-80 z-[101] animate-in fade-in slide-in-from-top-4 border border-blue-100 text-left">
-                                    <h3 className="font-bold text-blue-900 mb-2">3. Share With The Network</h3>
-                                    <p className="text-sm text-slate-600 mb-4">Have an opportunity or need help? Click "Create Post" to share it. Posts expire after the time you choose.</p>
-                                    <div className="flex justify-between items-center">
-                                        <span className="text-xs font-semibold text-slate-400">Step 3 of 3</span>
-                                        <button onClick={endTour} className="text-xs font-medium text-white bg-blue-600 px-3 py-1.5 rounded hover:bg-blue-700">Finish Tour</button>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                        {/* BOARD LAYOUT: filters on the left, posts on the right, same as the CUNY feed */}
-                        <div className={posts.length > 0 ? "grid md:grid-cols-[220px_1fr] gap-6" : ""}>
-
-                            {/* FILTERS. On phones this sits on top of the posts. */}
+                    <div className={cunyView === "board" && (side === "nyc" || isCuny) ? "" : "hidden"}>
+                        {/* BOARD TOP ROW: search, one Filters button and the post button. Same shape as the Feed's top row. */}
+                        <div className={`relative flex items-center gap-2 mb-6 transition-all duration-300 ${tourStep === 1 ? "z-[100] bg-white p-3 rounded-2xl shadow-2xl ring-4 ring-blue-400/50" : ""}`}>
                             {(posts.length > 0 || tourStep === 1) && (
-                            <aside className={`relative self-start text-sm transition-all duration-300 ${tourStep === 1 ? 'z-[100] bg-white p-4 rounded-2xl shadow-2xl ring-4 ring-blue-400/50' : 'bg-white p-4 rounded-2xl border border-slate-200 shadow-sm'}`}>
-                                <input
-                                    value={boardSearch}
-                                    onChange={(e) => setBoardSearch(e.target.value)}
-                                    placeholder="Search"
-                                    className="w-full border border-slate-200 rounded-lg px-3 py-2 mb-4 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                />
+                                <>
+                                    <input
+                                        value={boardSearch}
+                                        onChange={(e) => setBoardSearch(e.target.value)}
+                                        placeholder="Search the board"
+                                        className="flex-1 max-w-sm border border-slate-200 rounded-xl px-4 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
 
-                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Type</p>
-                                    <div className="space-y-1 mb-5">
-                                        {(["All", ...typesFor(side)] as ("All" | PostType)[]).map((t) => (
-                                            <button key={t}
-                                                onClick={() => setTypeFilter(t)}
-                                                className={`w-full flex items-center justify-between px-2 py-1 rounded-lg transition-colors ${typeFilter === t ? "bg-slate-800 text-white font-bold" : "text-slate-700 hover:bg-slate-100"}`}>
-                                                <span className="flex items-center gap-2">
-                                                    {t !== "All" && <span className={`w-1.5 h-1.5 rounded-full ${POST_TYPES[t].dot}`} />}
-                                                    {t === "All" ? "All" : POST_TYPES[t].chip}
-                                                </span>
-                                                <span className={typeFilter === t ? "text-slate-300" : "text-slate-400"}>
-                                                    {t === "All" ? posts.length : postTypeCounts[t] ?? 0}
-                                                </span>
+                                        {/* One Filters button: type and focus area live in a small panel */}
+                                        <div className="relative">
+                                            <button onClick={() => setFiltersOpen(!filtersOpen)}
+                                                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-medium transition-colors ${activeFilters > 0 ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}>
+                                                Filters
+                                                {activeFilters > 0 && <span className="rounded-full bg-blue-600 text-white px-1.5 text-xs">{activeFilters}</span>}
                                             </button>
-                                        ))}
-                                    </div>
 
-                                <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Focus area</p>
-                                <div className="space-y-1 mb-5">
-                                    {uniqueFocusAreas.map((focus) => (
-                                        <label key={focus} className="flex items-center justify-between gap-2 px-2 cursor-pointer">
-                                            <span className="flex items-center gap-2">
-                                                <input type="checkbox"
-                                                    checked={pickedFocus.includes(focus)}
-                                                    onChange={() => togglePick(pickedFocus, setPickedFocus, focus)} />
-                                                {focus}
-                                            </span>
-                                            <span className="text-slate-400">{focusCounts[focus] ?? 0}</span>
-                                        </label>
-                                    ))}
-                                </div>
+                                            {filtersOpen && (
+                                                <div className="absolute left-0 mt-2 w-72 z-30 bg-white border border-slate-200 rounded-2xl shadow-xl p-4 text-sm">
+                                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Type</p>
+                                                    <div className="space-y-0.5 mb-4">
+                                                        {(["All", ...typesFor(side)] as ("All" | PostType)[]).map((t) => (
+                                                            <button key={t}
+                                                                onClick={() => setTypeFilter(t)}
+                                                                className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg transition-colors ${typeFilter === t ? "bg-slate-100 text-slate-900 font-bold" : "text-slate-600 hover:bg-slate-50"}`}>
+                                                                <span className="flex items-center gap-2">
+                                                                    {t !== "All" && <span className={`w-1.5 h-1.5 rounded-full ${POST_TYPES[t].dot}`} />}
+                                                                    {t === "All" ? "All types" : POST_TYPES[t].chip}
+                                                                </span>
+                                                                <span className="text-slate-400">{t === "All" ? posts.length : postTypeCounts[t] ?? 0}</span>
+                                                            </button>
+                                                        ))}
+                                                    </div>
 
-                                {/* Only shows up when something is filtered */}
-                                {(pickedFocus.length > 0 || boardSearch !== "" || typeFilter !== "All") && (
-                                    <button onClick={() => { setPickedFocus([]); setBoardSearch(""); setTypeFilter("All"); }}
-                                        className="text-blue-600 font-bold hover:underline">
-                                        Clear filters
-                                    </button>
+                                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Focus area</p>
+                                                    <div className="space-y-1 mb-4 max-h-52 overflow-y-auto">
+                                                        {uniqueFocusAreas.map((focus) => (
+                                                            <label key={focus} className="flex items-center justify-between gap-2 px-2 cursor-pointer">
+                                                                <span className="flex items-center gap-2 text-slate-700">
+                                                                    <input type="checkbox"
+                                                                        checked={pickedFocus.includes(focus)}
+                                                                        onChange={() => togglePick(pickedFocus, setPickedFocus, focus)} />
+                                                                    {focus}
+                                                                </span>
+                                                                <span className="text-slate-400">{focusCounts[focus] ?? 0}</span>
+                                                            </label>
+                                                        ))}
+                                                    </div>
+
+                                                    <div className="flex justify-between items-center pt-3 border-t border-slate-100">
+                                                        <button onClick={() => { setPickedFocus([]); setTypeFilter("All"); }}
+                                                            className="text-slate-500 hover:text-slate-800">
+                                                            Clear
+                                                        </button>
+                                                        <button onClick={() => setFiltersOpen(false)}
+                                                            className="bg-slate-900 text-white font-bold px-4 py-1.5 rounded-lg hover:bg-slate-800">
+                                                            Done
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </>
                                 )}
+
+                                <button
+                                    onClick={() => { if (!isLoggedIn) { setShowLoginPrompt(true); } else { setIsCreateOpen(true); } }}
+                                    className={`ml-auto bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-4 py-2 rounded-xl shadow-sm transition-all ${tourStep === 3 ? "relative z-[100] ring-4 ring-blue-400/50" : ""}`}>
+                                    + Create Post
+                                </button>
 
                                 {tourStep === 1 && (
                                     <div className="absolute top-full left-0 mt-4 bg-white rounded-xl shadow-xl p-5 w-80 z-[101] animate-in fade-in slide-in-from-top-4 border border-blue-100">
                                         <h3 className="font-bold text-blue-900 mb-2">1. Filter Opportunities</h3>
-                                        <p className="text-sm text-slate-600 mb-4">Pick Needs or Offers, check the focus areas you care about, or search to find relevant posts.</p>
+                                        <p className="text-sm text-slate-600 mb-4">Search, or open Filters to pick a type and the focus areas you care about.</p>
                                         <div className="flex justify-between items-center">
                                             <span className="text-xs font-semibold text-slate-400">Step 1 of 3</span>
                                             <div className="flex gap-2">
@@ -906,8 +897,20 @@ const toggleCard = (item: FeedItem, key: string) => {
                                         </div>
                                     </div>
                                 )}
-                            </aside>
-                    )}
+
+                                {tourStep === 3 && (
+                                    <div className="absolute top-full right-0 mt-4 bg-white rounded-xl shadow-xl p-5 w-80 z-[101] animate-in fade-in slide-in-from-top-4 border border-blue-100 text-left">
+                                        <h3 className="font-bold text-blue-900 mb-2">3. Share With The Network</h3>
+                                        <p className="text-sm text-slate-600 mb-4">Have an opportunity or need help? Click "Create Post" to share it. Posts expire after the time you choose.</p>
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-xs font-semibold text-slate-400">Step 3 of 3</span>
+                                            <button onClick={endTour} className="text-xs font-medium text-white bg-blue-600 px-3 py-1.5 rounded hover:bg-blue-700">Finish Tour</button>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                            <div>
+                    
 
                     {/* THE FEED */}
                     <div className={`relative transition-all duration-300 ${tourStep === 2 ? 'z-[100] bg-white p-4 rounded-2xl shadow-2xl ring-4 ring-blue-400/50 -mx-4' : ''}`}>
@@ -951,93 +954,26 @@ const toggleCard = (item: FeedItem, key: string) => {
         </div>
     )
 ) : (
-                        <div className="space-y-4">
-                            {displayedPosts.map((post) => (
-                                <div key={post.id}
-                                     className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col md:flex-row gap-6">
+                                                <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                                                    {displayedPosts.map((post) => (
+                                                        <BoardCard key={post.id} post={post} onOpen={() => setOpenPostId(post.id)} />
+                                                    ))}
+                                                </div>
+                    )} 
+                                {tourStep === 2 && (
+                                    <div className="absolute top-0 right-0 -mt-4 bg-white rounded-xl shadow-xl p-5 w-80 z-[101] animate-in fade-in slide-in-from-right-4 border border-blue-100">
+                                        <h3 className="font-bold text-blue-900 mb-2">2. Browse & Connect</h3>
+                                        <p className="text-sm text-slate-600 mb-4">Click a post to see the details, comment, or express interest.</p>
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-xs font-semibold text-slate-400">Step 2 of 3</span>
+                                            <div className="flex gap-2">
+                                                <button onClick={endTour} className="text-xs font-medium text-slate-500 hover:text-slate-700 px-2">Skip</button>
+                                                <button onClick={() => setTourStep(3)} className="text-xs font-medium text-white bg-blue-600 px-3 py-1.5 rounded hover:bg-blue-700">Next</button>
 
-                                    {/* Left Column: Context & Author */}
-                                    <div
-                                        className="md:w-1/3 shrink-0 flex flex-col items-start border-b md:border-b-0 md:border-r border-slate-100 pb-4 md:pb-0 md:pr-6">
-                                        <div className="mb-4"><TypeTag type={post.post_type} /></div>
-                                        {/* Tap the author's name to see their full profile */}
-                                        <button type="button" onClick={() => openAuthorProfile(post)}
-                                            title="View profile"
-                                            className="text-left font-bold text-slate-800 text-lg leading-tight mb-1 hover:text-blue-600 hover:underline transition-colors">
-                                            {post.author.name}
-                                        </button>
-                                        <p className="text-sm font-medium text-slate-500">{post.author.role_title || "Civic Leader"}</p>
-                                        <p className="text-xs font-bold text-slate-400 uppercase mt-1">📍 {post.campus || post.author.campus || "NYC"}</p>
-                                    </div>
-
-                                    {/* Right Column: The Post Content */}
-                                    <div className="flex-1 flex flex-col">
-                                        <div className="flex justify-between items-start mb-2">
-                                            <span
-                                                className="text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-1 rounded">{post.focus_area}</span>
-                                            <div className="flex items-center gap-3">
-                                                <span
-                                                    className="text-xs text-slate-400 font-medium flex items-center gap-1">
-                                                    ⏱️ Expires {new Date(post.expires_at).toLocaleDateString()}
-                                                </span>
-
-                                                {/* Only show the Delete button if the current user authored the post */}
-                                                {currentUserContactId === post.author_id && (
-                                                    <button
-                                                        onClick={() => handleDeletePost(post.id)}
-                                                        className="text-[10px] font-bold uppercase tracking-wider text-rose-600 bg-rose-50 px-2 py-1 rounded hover:bg-rose-600 hover:text-white transition-colors"
-                                                        title="Delete this post"
-                                                    >
-                                                        🗑️ Delete
-                                                    </button>
-                                                )}
                                             </div>
                                         </div>
-
-                                        <h3 className="text-2xl font-bold text-slate-900 mb-3">{post.title}</h3>
-                                        <p className="text-slate-600 text-sm leading-relaxed mb-6 whitespace-pre-wrap flex-1">
-                                            {post.description}
-                                        </p>
-
-                                        <button
-                                            onClick={() => {
-                                                if (!isLoggedIn) {
-                                                    setShowLoginPrompt(true);
-                                                    return;
-                                                }
-                                                if (!post.author.email_contact) {
-                                                    alert(`No email address is listed for ${post.author.name}.`);
-                                                    return;
-                                                }
-                                                const subject = encodeURIComponent(`Regarding your INI Network post: ${post.title}`);
-                                                const body = encodeURIComponent(`Hi ${post.author.name},\n\nI saw your post "${post.title}" on the INI Collaboration Hub and I'm very interested in discussing it further.\n\nBest,\n${myProfile?.name ?? "[Your Name]"}`);
-
-                                                window.location.href = `mailto:${post.author.email_contact}?subject=${subject}&body=${body}`;
-                                            }}
-                                            className="mt-auto self-start bg-slate-900 hover:bg-slate-800 text-white font-bold px-6 py-2.5 rounded-xl text-sm transition-colors shadow-sm"
-                                        >
-                                            ✉️ Express Interest
-                                        </button>
-                                        <PostComments postId={post.id} postAuthorId={post.author_id} myContactId={currentUserContactId} />
                                     </div>
-                                </div>
-                            ))}
-                        </div>
-                    )} 
-                    {tourStep === 2 && (
-                        <div className="absolute top-0 right-0 -mt-4 bg-white rounded-xl shadow-xl p-5 w-80 z-[101] animate-in fade-in slide-in-from-right-4 border border-blue-100">
-                            <h3 className="font-bold text-blue-900 mb-2">2. Browse & Connect</h3>
-                            <p className="text-sm text-slate-600 mb-4">Review active posts. Tap the author's name to see their profile, or click "Express Interest" to email them directly.</p>
-                            <div className="flex justify-between items-center">
-                                <span className="text-xs font-semibold text-slate-400">Step 2 of 3</span>
-                                <div className="flex gap-2">
-                                    <button onClick={endTour} className="text-xs font-medium text-slate-500 hover:text-slate-700 px-2">Skip</button>
-                                    <button onClick={() => setTourStep(3)} className="text-xs font-medium text-white bg-blue-600 px-3 py-1.5 rounded hover:bg-blue-700">Next</button>
-                                    
-                                </div>
-                            </div>
-                        </div>
-                    )}
+                                )}
                     </div>
                 </div>
                     </div>
@@ -1200,7 +1136,18 @@ const toggleCard = (item: FeedItem, key: string) => {
                     </div>
                 </div>
             )}
-
+            {/* FULL POST MODAL: opens from a card in the grid */}
+            {openPost && (
+                <PostModal
+                    post={openPost}
+                    canDelete={currentUserContactId === openPost.author_id}
+                    myContactId={currentUserContactId}
+                    onClose={() => setOpenPostId(null)}
+                    onOpenAuthor={() => openAuthorProfile(openPost)}
+                    onExpressInterest={() => expressInterest(openPost)}
+                    onDelete={() => handleDeletePost(openPost.id)}
+                />
+            )}
             {/* ==========================================
           INSPECT PROFILE MODAL (Reused!)
           ========================================== */}
