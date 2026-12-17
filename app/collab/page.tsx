@@ -9,6 +9,7 @@ import {isCunyEmail} from "@/lib/cuny";
 import PostComments from "@/components/PostComments";
 import NycFeed from "@/components/NycFeed";
 import CivicFeedIntro from "@/components/CivicFeedIntro";
+import CivicFeedHeader from "@/components/CivicFeedHeader";
 
 // --- INTERFACES ---
 
@@ -662,78 +663,16 @@ const toggleCard = (item: FeedItem, key: string) => {
         <div className="flex flex-col h-full w-full bg-slate-50 overflow-hidden font-sans">
 
             {/* MAIN CONTENT */}
-            <div className="flex-1 overflow-y-auto p-8">
-                <div className="max-w-5xl mx-auto">
-
-                    {/* PAGE HEADER & CONTROLS */}
-                    <div className={`relative transition-all duration-300 ${tourStep === 3 ? 'z-[100] bg-white p-4 rounded-xl shadow-2xl ring-4 ring-blue-400/50 -m-4 mb-4' : 'mb-8'} flex flex-col md:flex-row justify-between items-start md:items-end gap-4`}>
-                        <div>
-                            <h2 className="text-3xl font-black text-slate-800 tracking-tight flex items-center">
-                                Active Opportunities
-                                <InfoTooltip text="This hub displays real-time needs and offers from across the network. Filter, post, or connect directly." />
-                            </h2>
-                            <p className="text-slate-500 font-medium mt-1">Discover calls for collaboration or offer
-                                your expertise.</p>
-                        </div>
-                        {/* Only where the user can post: NYC for everyone, CUNY for CUNY members */}
-                        {(side === "nyc" || isCuny) && (
-                            <button
-                                onClick={() => {
-                                    if (!isLoggedIn) {
-                                        setShowLoginPrompt(true);
-                                    } else {
-                                        setIsCreateOpen(true);
-                                    }
-                                }}
-                                className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl shadow-lg transition-all hover:shadow-xl hover:-translate-y-0.5"
-                            >
-                                + Create Post
-                            </button>
-                        )}
-                        {tourStep === 3 && (
-                            <div className="absolute top-full right-0 mt-4 bg-white rounded-xl shadow-xl p-5 w-80 z-[101] animate-in fade-in slide-in-from-top-4 border border-blue-100 text-left">
-                                <h3 className="font-bold text-blue-900 mb-2 flex items-center gap-2"><span>📢</span> 3. Share With The Network</h3>
-                                <p className="text-sm text-slate-600 mb-4 whitespace-normal">Have an opportunity or need help? Click "Create Post" to broadcast it to the community. Posts automatically expire after your chosen duration.</p>
-                                <div className="flex justify-between items-center">
-                                    <span className="text-xs font-semibold text-slate-400">Step 3 of 3</span>
-                                    <button onClick={endTour} className="text-xs font-medium text-white bg-blue-600 px-3 py-1.5 rounded hover:bg-blue-700">Finish Tour</button>
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                    {/* HUB TABS: the two sides of the hub */}
-                    <div className="flex justify-center mb-8">
-                        <div className="inline-flex bg-slate-100 p-1.5 rounded-2xl gap-1">
-                    {([
-
-                        { id: "cuny", label: "CUNY", icon: "🎓" },
-                        { id: "nyc", label: "NYC Civic", icon: "🗽" },
-                    ] as const).map((tab) => (
-                        <button key={tab.id}
-                            onClick={() => changeSide(tab.id)}
-                                    className={`flex items-center gap-2 px-6 py-3 rounded-xl text-base font-bold transition-all ${side === tab.id ? "bg-blue-600 text-white shadow-md" : "text-slate-500 hover:text-slate-800 hover:bg-white"}`}>
-                                    <span>{tab.icon}</span>
-                                    {tab.label}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-            {/* SUB-TABS: the feed and the Board, on both sides. CUNY side only for CUNY members. */}
-            {(side === "nyc" || isCuny) && (
-                <div className="flex justify-center gap-8 mb-6 border-b border-slate-200">
-                    {([
-                        { id: "feed", label: "Feed" },
-                        { id: "board", label: "Board" },
-                    ] as const).map((view) => (
-                        <button key={view.id}
-                            onClick={() => changeCunyView(view.id)}
-                            className={`pb-3 text-sm font-bold border-b-2 -mb-px transition-all ${cunyView === view.id ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
-                            {view.label}
-                        </button>
-                    ))}
-                </div>
-            )}
+            <div className="flex-1 overflow-y-auto">
+                {/* Full-width header band, outside the max-w container so it goes edge to edge */}
+                <CivicFeedHeader
+                    side={side}
+                    view={cunyView}
+                    showViews={side === "nyc" || isCuny}
+                    onSwitch={changeSide}
+                    onView={changeCunyView}
+                />
+                <div className="max-w-5xl mx-auto px-8 pb-8">
                     {/* NYC side: city jobs and internships, open to everyone */}
                     {side === "nyc" && cunyView === "feed" && <NycFeed />}
 
@@ -883,6 +822,24 @@ const toggleCard = (item: FeedItem, key: string) => {
 
                     {/* BOARD: community posts (Need / Offer). The original hub, now in its own tab. */}
             <div className={cunyView === "board" && (side === "nyc" || isCuny) ? "" : "hidden"}>
+                        {/* Post button for the Board. The Board only shows where the user can post. */}
+                        <div className="relative flex justify-end mb-4">
+                            <button
+                                onClick={() => { if (!isLoggedIn) { setShowLoginPrompt(true); } else { setIsCreateOpen(true); } }}
+                                className={`bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-4 py-2 rounded-xl shadow-sm transition-all ${tourStep === 3 ? "relative z-[100] ring-4 ring-blue-400/50" : ""}`}>
+                                + Create Post
+                            </button>
+                            {tourStep === 3 && (
+                                <div className="absolute top-full right-0 mt-4 bg-white rounded-xl shadow-xl p-5 w-80 z-[101] animate-in fade-in slide-in-from-top-4 border border-blue-100 text-left">
+                                    <h3 className="font-bold text-blue-900 mb-2">3. Share With The Network</h3>
+                                    <p className="text-sm text-slate-600 mb-4">Have an opportunity or need help? Click "Create Post" to share it. Posts expire after the time you choose.</p>
+                                    <div className="flex justify-between items-center">
+                                        <span className="text-xs font-semibold text-slate-400">Step 3 of 3</span>
+                                        <button onClick={endTour} className="text-xs font-medium text-white bg-blue-600 px-3 py-1.5 rounded hover:bg-blue-700">Finish Tour</button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
                         {/* BOARD LAYOUT: filters on the left, posts on the right, same as the CUNY feed */}
                         <div className={posts.length > 0 ? "grid md:grid-cols-[220px_1fr] gap-6" : ""}>
 
