@@ -13,6 +13,7 @@ import CivicFeedHeader from "@/components/CivicFeedHeader";
 import {POST_TYPES, type PostType, TypeTag, typesFor} from "@/lib/postTypes";
 import BoardCard from "@/components/BoardCard";
 import PostModal from "@/components/PostModal";
+import FeedItemModal from "@/components/FeedItemModal";
 // --- INTERFACES ---
 
 /**
@@ -192,6 +193,8 @@ const changeCunyView = (v: "feed" | "board") => {
     const [pickedTypes, setPickedTypes] = useState<string[]>([]);
     // Which time section is showing all its cards ("See all"). Only one at a time.
     const [openSection, setOpenSection] = useState<string | null>(null);
+    // Whether the Feed's Filters panel is open
+    const [feedFiltersOpen, setFeedFiltersOpen] = useState(false);
 
 
     useEffect(() => {
@@ -255,6 +258,10 @@ const sectionOf = (item: FeedItem) => {
 
 // When someone is filtering or searching we show one plain list instead of sections
 const isFiltering = feedFilter !== "All" || pickedCampuses.length > 0 || pickedTypes.length > 0 || query !== "";
+// How many feed filters are on, shown on the Filters button
+const activeFeedFilters = (feedFilter !== "All" ? 1 : 0) + pickedCampuses.length + pickedTypes.length;
+// The feed item open in the modal. openId is the same key the cards use: "Events-123" or "Research-456"
+const openFeedItem = allItems.find((item) => `${item.source}-${item.id}` === openId);
 
 // Check or uncheck a value in one of the filter lists
 const togglePick = (list: string[], setList: (v: string[]) => void, value: string) => {
@@ -282,17 +289,16 @@ const toggleCard = (item: FeedItem, key: string) => {
         .catch(() => setInsights((prev) => ({ ...prev, [key]: "" })));
 };
 
-    // One feed card. Used both in the time sections and in the filtered list.
+    // One compact feed card for the grid. Clicking it opens the item in a modal and asks for the AI summary.
     const renderCard = (item: FeedItem) => {
         const key = `${item.source}-${item.id}`;
-        const isOpen = openId === key;
         const d = new Date(item.date);
 
         return (
-            <div key={key}
+            <button key={key}
                 onClick={() => toggleCard(item, key)}
-                className="bg-white border border-slate-200 rounded-xl p-3 cursor-pointer hover:border-slate-300 transition-colors">
-                <div className="flex items-center gap-3">
+                className="text-left bg-white border border-slate-200 rounded-2xl p-4 flex flex-col gap-3 h-full hover:border-slate-300 hover:shadow-md transition-all">
+                <div className="flex items-start gap-3">
                     {/* Events get a date tile, research gets the college initials */}
                     {item.source === "Events" ? (
                         <div className="w-12 shrink-0 text-center rounded-lg bg-blue-50 py-1">
@@ -304,40 +310,16 @@ const toggleCard = (item: FeedItem, key: string) => {
                             {item.campus.split(" ").map((w) => w[0]).join("").slice(0, 2)}
                         </div>
                     )}
-
-                    <div className="flex-1 min-w-0">
-                        <div className={`font-semibold text-slate-800 ${isOpen ? "" : "truncate"}`}>{item.title}</div>
-                        <div className="text-sm text-slate-500 truncate">{item.detail}</div>
+                    <div className="min-w-0">
+                        <h3 className="font-semibold text-slate-900 leading-snug line-clamp-2">{item.title}</h3>
+                        <p className="text-xs text-slate-500 mt-1 truncate">{item.detail}</p>
                     </div>
-
-                    <span className="shrink-0 text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">{item.campus}</span>
-                    <span className="shrink-0 text-slate-400 text-xs">{isOpen ? "▲" : "▼"}</span>
                 </div>
-
-                {/* Details only show after a tap */}
-                {isOpen && (
-                    <div className="mt-3 pt-3 border-t border-slate-100 pl-[60px]">
-                        {item.location && (
-                            <p className="text-sm font-medium text-slate-700 mb-1">📍 {item.location}</p>
-                        )}
-                        {insights[key] === "loading" ? (
-                            <p className="text-sm text-slate-400 mb-3">Writing a quick summary…</p>
-                        ) : insights[key] ? (
-                            <div className="mb-3">
-                                <p className="text-sm text-slate-700">{insights[key]}</p>
-                                <p className="text-[11px] text-slate-400 mt-1">AI summary</p>
-                            </div>
-                        ) : item.description ? (
-                            <p className="text-sm text-slate-600 mb-3">{item.description}</p>
-                        ) : null}
-                        <a href={item.url} target="_blank" rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-block text-sm font-bold text-blue-600 hover:underline">
-                            {item.source === "Events" ? "Open event" : "Read research"} ↗
-                        </a>
-                    </div>
-                )}
-            </div>
+                <div className="mt-auto pt-2 border-t border-slate-100 flex justify-between gap-3 text-xs text-slate-400">
+                    <span className="truncate">{item.campus}</span>
+                    <span className="shrink-0">{item.source === "Events" ? "Event" : "Research"}</span>
+                </div>
+            </button>
         );
     };
     // Inspect Profile State
@@ -695,119 +677,125 @@ const toggleCard = (item: FeedItem, key: string) => {
     
                         {/* CUNY FEED: college events and research in one list. Read only. */}
                         {(cunyEvents.length > 0 || research.length > 0) && (
-                            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-8 grid md:grid-cols-[220px_1fr] gap-6">
-
-                                {/* On phones this sits on top of the list. */}
-                                <aside className="text-sm">
+                            <div>
+                                {/* FEED TOP ROW: search and one Filters button. Same shape as the Board's top row. */}
+                                <div className="relative flex items-center gap-2 mb-6">
                                     <input
                                         value={search}
                                         onChange={(e) => { setSearch(e.target.value); setVisibleCount(20); }}
-                                        placeholder="Search"
-                                        className="w-full border border-slate-200 rounded-lg px-3 py-2 mb-4 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        placeholder="Search the feed"
+                                        className="flex-1 max-w-sm border border-slate-200 rounded-xl px-4 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                                     />
 
-                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Show</p>
-                                    <div className="flex flex-wrap gap-2 mb-5">
-                                        {(["All", "Events", "Research"] as const).map((chip) => (
-                                            <button key={chip}
-                                                onClick={() => { setFeedFilter(chip); setVisibleCount(20); }}
-                                                className={`px-3 py-1 rounded-full font-bold transition-all ${feedFilter === chip ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-500 hover:text-slate-700"}`}>
-                                                {chip}
-                                            </button>
-                                        ))}
-                                    </div>
-
-                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">College</p>
-                                    <div className="space-y-1 mb-5">
-                                        {Object.entries(campusCounts)
-                                            .sort((a, b) => b[1] - a[1]) // biggest first, like YC
-                                            .map(([campus, count]) => (
-                                                <label key={campus} className="flex items-center justify-between gap-2 cursor-pointer">
-                                                    <span className="flex items-center gap-2">
-                                                        <input type="checkbox"
-                                                            checked={pickedCampuses.includes(campus)}
-                                                            onChange={() => togglePick(pickedCampuses, setPickedCampuses, campus)} />
-                                                        {campus}
-                                                    </span>
-                                                    <span className="text-slate-400">{count}</span>
-                                                </label>
-                                            ))}
-                                    </div>
-
-                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Type</p>
-                                    <div className="space-y-1 mb-5">
-                                        {Object.entries(typeCounts)
-                                            .sort((a, b) => b[1] - a[1])
-                                            .map(([type, count]) => (
-                                                <label key={type} className="flex items-center justify-between gap-2 cursor-pointer">
-                                                    <span className="flex items-center gap-2">
-                                                        <input type="checkbox"
-                                                            checked={pickedTypes.includes(type)}
-                                                            onChange={() => togglePick(pickedTypes, setPickedTypes, type)} />
-                                                        {type}
-                                                    </span>
-                                                    <span className="text-slate-400">{count}</span>
-                                                </label>
-                                            ))}
-                                    </div>
-
-                                    {/* Only shows up when something is filtered */}
-                                    {(pickedCampuses.length > 0 || pickedTypes.length > 0 || search !== "" || feedFilter !== "All") && (
-                                        <button onClick={() => { setPickedCampuses([]); setPickedTypes([]); setSearch(""); setFeedFilter("All"); setVisibleCount(20); }}
-                                            className="text-blue-600 font-bold hover:underline">
-                                            Clear filters
+                                    <div className="relative">
+                                        <button onClick={() => setFeedFiltersOpen(!feedFiltersOpen)}
+                                            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-medium transition-colors ${activeFeedFilters > 0 ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}>
+                                            Filters
+                                            {activeFeedFilters > 0 && <span className="rounded-full bg-blue-600 text-white px-1.5 text-xs">{activeFeedFilters}</span>}
                                         </button>
-                                    )}
-                                </aside>
 
-     {/* RIGHT: time sections by default, one plain list when filtering */}
-        <div className="min-w-0">
-            {isFiltering ? (
-                <>
-                    <p className="text-sm text-slate-500 mb-3">Showing {feedItems.length} of {allItems.length}</p>
-                    <div className="space-y-2">
-                        {feedItems.slice(0, visibleCount).map(renderCard)}
-                        {feedItems.length === 0 && (
-                            <p className="text-sm text-slate-500 py-8 text-center">Nothing matches these filters.</p>
+                                        {feedFiltersOpen && (
+                                            <div className="absolute left-0 mt-2 w-80 z-30 bg-white border border-slate-200 rounded-2xl shadow-xl p-4 text-sm">
+                                                <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Show</p>
+                                                <div className="flex gap-2 mb-4">
+                                                    {(["All", "Events", "Research"] as const).map((chip) => (
+                                                        <button key={chip}
+                                                            onClick={() => { setFeedFilter(chip); setVisibleCount(20); }}
+                                                            className={`px-3 py-1 rounded-full font-bold transition-all ${feedFilter === chip ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-500 hover:text-slate-700"}`}>
+                                                            {chip}
+                                                        </button>
+                                                    ))}
+                                                </div>
+
+                                                <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">College</p>
+                                                <div className="space-y-1 mb-4 max-h-40 overflow-y-auto">
+                                                    {Object.entries(campusCounts).sort((a, b) => b[1] - a[1]).map(([campus, count]) => (
+                                                        <label key={campus} className="flex items-center justify-between gap-2 px-1 cursor-pointer">
+                                                            <span className="flex items-center gap-2 text-slate-700">
+                                                                <input type="checkbox"
+                                                                    checked={pickedCampuses.includes(campus)}
+                                                                    onChange={() => togglePick(pickedCampuses, setPickedCampuses, campus)} />
+                                                                {campus}
+                                                            </span>
+                                                            <span className="text-slate-400">{count}</span>
+                                                        </label>
+                                                    ))}
+                                                </div>
+
+                                                <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Type</p>
+                                                <div className="space-y-1 mb-4 max-h-40 overflow-y-auto">
+                                                    {Object.entries(typeCounts).sort((a, b) => b[1] - a[1]).map(([type, count]) => (
+                                                        <label key={type} className="flex items-center justify-between gap-2 px-1 cursor-pointer">
+                                                            <span className="flex items-center gap-2 text-slate-700">
+                                                                <input type="checkbox"
+                                                                    checked={pickedTypes.includes(type)}
+                                                                    onChange={() => togglePick(pickedTypes, setPickedTypes, type)} />
+                                                                {type}
+                                                            </span>
+                                                            <span className="text-slate-400">{count}</span>
+                                                        </label>
+                                                    ))}
+                                                </div>
+
+                                                <div className="flex justify-between items-center pt-3 border-t border-slate-100">
+                                                    <button onClick={() => { setPickedCampuses([]); setPickedTypes([]); setFeedFilter("All"); setVisibleCount(20); }}
+                                                        className="text-slate-500 hover:text-slate-800">
+                                                        Clear
+                                                    </button>
+                                                    <button onClick={() => setFeedFiltersOpen(false)}
+                                                        className="bg-slate-900 text-white font-bold px-4 py-1.5 rounded-lg hover:bg-slate-800">
+                                                        Done
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Time sections by default, one plain grid when filtering or searching */}
+                                {isFiltering ? (
+                                    <>
+                                        <p className="text-sm text-slate-500 mb-3">Showing {feedItems.length} of {allItems.length}</p>
+                                        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                                            {feedItems.slice(0, visibleCount).map(renderCard)}
+                                        </div>
+                                        {feedItems.length === 0 && (
+                                            <p className="text-sm text-slate-500 py-8 text-center">Nothing matches these filters.</p>
+                                        )}
+                                        {visibleCount < feedItems.length && (
+                                            <button onClick={() => setVisibleCount(visibleCount + 20)}
+                                                className="mt-4 text-sm font-bold text-blue-600 hover:underline">
+                                                Show more
+                                            </button>
+                                        )}
+                                    </>
+                                ) : (
+                                    SECTIONS.map((section) => {
+                                        const items = feedItems.filter((item) => sectionOf(item) === section);
+                                        if (items.length === 0) return null; // skip empty sections
+                                        const showAll = openSection === section;
+
+                                        return (
+                                            <div key={section} className="mb-8">
+                                                <h3 className="font-bold text-slate-800 mb-3">
+                                                    {section} <span className="text-slate-400 font-normal">({items.length})</span>
+                                                </h3>
+                                                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                                                    {(showAll ? items : items.slice(0, 6)).map(renderCard)}
+                                                </div>
+                                                {items.length > 6 && (
+                                                    <button onClick={() => setOpenSection(showAll ? null : section)}
+                                                        className="mt-3 text-sm font-bold text-blue-600 hover:underline">
+                                                        {showAll ? "Show less" : `See all ${items.length}`}
+                                                    </button>
+                                                )}
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
                         )}
                     </div>
-                    {visibleCount < feedItems.length && (
-                        <button onClick={() => setVisibleCount(visibleCount + 20)}
-                                className="mt-3 text-sm font-bold text-blue-600 hover:underline">
-                            Show more
-                        </button>
-                    )}
-                </>
-            ) : (
-                SECTIONS.map((section) => {
-                    const items = feedItems.filter((item) => sectionOf(item) === section);
-                    if (items.length === 0) return null; // skip empty sections
-
-                    const showAll = openSection === section;
-
-                    return (
-                        <div key={section} className="mb-6">
-                            <h3 className="font-bold text-slate-800 mb-2">
-                                {section} <span className="text-slate-400 font-normal">({items.length})</span>
-                            </h3>
-                            <div className="space-y-2">
-                                {(showAll ? items : items.slice(0, 3)).map(renderCard)}
-                            </div>
-                            {items.length > 3 && (
-                                <button onClick={() => setOpenSection(showAll ? null : section)}
-                                        className="mt-2 text-sm font-bold text-blue-600 hover:underline">
-                                    {showAll ? "Show less" : `See all ${items.length}`}
-                                </button>
-                            )}
-                        </div>
-                    );
-                })
-            )}
-        </div>
-                                                   
-                            </div>
-                        )}
-                       </div>
 
                     {/* BOARD: community posts (Need / Offer). The original hub, now in its own tab. */}
                     <div className={cunyView === "board" && (side === "nyc" || isCuny) ? "" : "hidden"}>
