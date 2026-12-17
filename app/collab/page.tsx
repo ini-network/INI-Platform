@@ -1136,6 +1136,15 @@ const toggleCard = (item: FeedItem, key: string) => {
                     onDelete={() => handleDeletePost(openPost.id)}
                 />
             )}
+
+            {/* FEED ITEM MODAL: opens from a card in the CUNY feed */}
+            {openFeedItem && openId && (
+                <FeedItemModal
+                    item={openFeedItem}
+                    insight={insights[openId]}
+                    onClose={() => setOpenId(null)}
+                />
+            )}
             {/* ==========================================
           INSPECT PROFILE MODAL (Reused!)
           ========================================== */}
