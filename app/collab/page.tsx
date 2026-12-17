@@ -8,6 +8,7 @@ import BoardAuthorCard from "@/components/BoardAuthorCard";
 import {isCunyEmail} from "@/lib/cuny";
 import PostComments from "@/components/PostComments";
 import NycFeed from "@/components/NycFeed";
+import CivicFeedIntro from "@/components/CivicFeedIntro";
 
 // --- INTERFACES ---
 
@@ -165,6 +166,7 @@ useEffect(() => {
 
     const changeSide = (s: "cuny" | "nyc") => {
         setSide(s);
+        localStorage.setItem("civicFeedSide", s);
         // Each side has its own post types, so reset the filter and pick a valid type for the form
         setTypeFilter("All");
         setFormData((prev) => ({ ...prev, post_type: typesFor(s)[0] }));
@@ -412,9 +414,19 @@ const toggleCard = (item: FeedItem, key: string) => {
         );
         return () => subscription.unsubscribe();
     }, []);
+    // First visit: show the intro
+    // visitor picked a side before.
+    const [showIntro, setShowIntro] = useState(false);
+    useEffect(() => {
+        if (!authChecked) return;
+        if (new URLSearchParams(window.location.search).get("tab")) return;
+        const saved = localStorage.getItem("civicFeedSide");
+        if (saved === "cuny" || saved === "nyc") { setSide(saved); return; }
+        if (isLoggedIn && !isCuny) { setSide("nyc"); return; }
+        setShowIntro(true);
+    }, [authChecked, isLoggedIn, isCuny]);
 
-    // --- TUTORIAL / ONBOARDING STATE MACHINE ---
-    // Controls step progression for guided walkthrough overlay. Saves state locally in localStorage.
+    // --- TUTORIAL / ONBOARDING
     const [tourStep, setTourStep] = useState<number>(-1);
 
     useEffect(() => {
@@ -631,6 +643,20 @@ const toggleCard = (item: FeedItem, key: string) => {
             alert("Failed to delete the post. Please try again.");
         }
     };
+    // First visit: only the intro. 
+    // Picking a side saves it and skips the old welcome tour,
+    if (showIntro) {
+        return (
+            <div className="flex flex-col h-full w-full overflow-hidden font-sans">
+                <div className="flex-1 overflow-y-auto overscroll-none bg-slate-950">
+                    <CivicFeedIntro
+                        isLoggedIn={isLoggedIn}
+                        onPick={(s) => { changeSide(s); setShowIntro(false); endTour(); }}
+                    />
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="flex flex-col h-full w-full bg-slate-50 overflow-hidden font-sans">
