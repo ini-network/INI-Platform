@@ -568,6 +568,8 @@ const toggleCard = (item: FeedItem, key: string) => {
                 console.error("Failed to post:", error);
                 alert("Failed to create post. Check console.");
             }
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
