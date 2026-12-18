@@ -58,8 +58,13 @@ export default function PostComments({ postId, postAuthorId, myContactId }: Prop
       .single();
     setSending(false);
     if (error) {
-      console.error("Failed to comment:", error);
-      alert("Couldn't post your comment. Try again.");
+      // The database blocks more than 20 comments per hour (migration 005)
+      if (error.message.includes("rate_limit")) {
+        alert("You've commented a lot in the last hour. Try again in a little while.");
+      } else {
+        console.error("Failed to comment:", error);
+        alert("Couldn't post your comment. Try again.");
+      }
       return;
     }
     setComments((prev) => [...(prev ?? []), data as unknown as Comment]);

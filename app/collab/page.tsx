@@ -126,6 +126,7 @@ const [cunyView, setCunyView] = useState<"feed" | "board">("feed");
 const [openPostId, setOpenPostId] = useState<string | null>(null);
 const [filtersOpen, setFiltersOpen] = useState(false);
 const openPost = allPosts.find((p) => p.id === openPostId);
+const [postLimitMsg, setPostLimitMsg] = useState("");  // message shown inside the Create Post form
 
 // Keep where you are in the URL (?tab=nyc or ?tab=board) so a refresh or a shared link lands there
 const syncUrl = (tab: string | null) => {
@@ -556,13 +557,17 @@ const toggleCard = (item: FeedItem, key: string) => {
             setIsCreateOpen(false);
 
             // Reset Form
-            setFormData({...formData, title: "", description: ""});
+            setFormData({ ...formData, title: "", description: "" });
 
         } catch (error) {
-            console.error("Failed to post:", error);
-            alert("Failed to create post. Check console.");
-        } finally {
-            setIsSubmitting(false);
+            // The database blocks more than 5 posts per hour (migration 005)
+            const message = (error as { message?: string })?.message ?? "";
+            if (message.includes("rate_limit")) {
+                setPostLimitMsg("You've posted a lot in the last hour. Try again in a little while.");
+            } else {
+                console.error("Failed to post:", error);
+                alert("Failed to create post. Check console.");
+            }
         }
     };
 
@@ -1083,12 +1088,18 @@ const toggleCard = (item: FeedItem, key: string) => {
                                     </select>
                                 </div>
                             </div>
+                                {/* Shown when the database rate limit blocks a new post */}
+                                {postLimitMsg && (
+                                    <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                                        {postLimitMsg}
+                                    </div>
+                                )}
                             
 
                             <div className="pt-4 border-t border-slate-100 flex gap-3">
                                 <button
                                     type="button"
-                                    onClick={() => setIsCreateOpen(false)}
+                                    onClick={() => { setIsCreateOpen(false); setPostLimitMsg(""); }}
                                     className="flex-1 py-3 bg-slate-100 text-slate-700 font-bold rounded-xl hover:bg-slate-200"
                                 >
                                     Cancel
