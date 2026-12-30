@@ -10,7 +10,8 @@ import PostComments from "@/components/PostComments";
 import NycFeed from "@/components/NycFeed";
 import CivicFeedIntro from "@/components/CivicFeedIntro";
 import CivicFeedHeader from "@/components/CivicFeedHeader";
-import {POST_TYPES, type PostType, TypeTag, typesFor} from "@/lib/postTypes";
+import {INTENTS, POST_TYPES, type PostType, TypeTag, typesFor} from "@/lib/postTypes";
+import PostTypePicker from "@/components/PostTypePicker";
 import BoardCard from "@/components/BoardCard";
 import PostModal from "@/components/PostModal";
 import FeedItemModal from "@/components/FeedItemModal";
@@ -147,7 +148,7 @@ useEffect(() => {
         localStorage.setItem("civicFeedSide", s);
         // Each side has its own post types, so reset the filter and pick a valid type for the form
         setTypeFilter("All");
-        setFormData((prev) => ({ ...prev, post_type: typesFor(s)[0] }));
+        setFormData((prev) => ({ ...prev, post_type: INTENTS[s][0].types[0] }));
         syncUrl(s === "nyc" ? "nyc" : cunyView === "board" ? "board" : null);
     };
     // Main action color per side, so buttons match the header (indigo = CUNY, emerald = Metro-NYC)
@@ -1027,31 +1028,38 @@ const toggleCard = (item: FeedItem, key: string) => {
                                 </p>
                             )}
 
-                            <div className="grid grid-cols-2 gap-4">
-                                    <div className="col-span-2"></div>
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-700 mb-1">Post Type</label>
-                                        <div className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-lg">
-                                            {typesFor(side).map((t) => (
-                                                <button key={t} type="button"
-                                                    onClick={() => setFormData({ ...formData, post_type: t })}
-                                                    className={`flex-1 px-2 py-2 text-xs font-bold rounded whitespace-nowrap transition-colors ${formData.post_type === t ? "bg-white shadow-sm text-slate-900" : "text-slate-500"}`}>
-                                                    <span className="inline-flex items-center gap-1.5">
-                                                        <span className={`w-1.5 h-1.5 rounded-full ${POST_TYPES[t].dot}`} />
-                                                        {POST_TYPES[t].label}
-                                                    </span>
-                                                </button>
-                                            ))}
-                                        </div>
-                                </div>
-                                <div>
-                                    <label className="block text-xs font-bold text-slate-700 mb-1">Primary Focus
-                                        Area</label>
-                                    <select required value={formData.focus_area}
-                                            onChange={e => setFormData({...formData, focus_area: e.target.value})}
-                                            className="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
-                                        {uniqueFocusAreas.map(f => <option key={f} value={f}>{f}</option>)}
-                                    </select>
+                                                        {/* Steps 1 and 2: intent, then type */}
+                            <PostTypePicker
+                                    side={side}
+                                value={formData.post_type as PostType}
+                                onChange={(t) => setFormData({ ...formData, post_type: t })}
+                            />
+
+                            {/* Step 3: focus area as chips, colored by side */}
+                            <div>
+                                <p className="text-sm font-semibold text-slate-800 mb-2">
+                                    <span className="text-slate-400 mr-1">3</span> Focus area
+                                </p>
+                                <div className="flex flex-wrap gap-2">
+                                    {uniqueFocusAreas.map((f) => {
+                                        const active = formData.focus_area === f;
+                                        const activeStyle = side === "nyc"
+                                            ? "border-2 border-emerald-500 bg-emerald-50 text-emerald-900 font-medium"
+                                            : "border-2 border-indigo-500 bg-indigo-50 text-indigo-900 font-medium";
+                                        return (
+                                            <button
+                                                key={f}
+                                                type="button"
+                                                aria-pressed={active}
+                                                onClick={() => setFormData({ ...formData, focus_area: f })}
+                                                className={`rounded-full px-3 py-1.5 text-sm transition ${
+                                                    active ? activeStyle : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                                                }`}
+                                            >
+                                                {f}
+                                            </button>
+                                        );
+                                    })}
                                 </div>
                             </div>
 
@@ -1059,9 +1067,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                                 <label className="block text-xs font-bold text-slate-700 mb-1">Headline</label>
                                 <input required value={formData.title}
                                        onChange={e => setFormData({...formData, title: e.target.value})}
-                                        placeholder={side === "nyc"
-                                            ? "e.g., Weekend civic hackathon in Brooklyn, all levels welcome"
-                                            : formData.post_type === "Need" ? "e.g., Seeking UI Developer for Civic Tech Project" : "e.g., Offering Free Mapping Workshops for CUNY Orgs"}
+                                        placeholder={`e.g., ${POST_TYPES[formData.post_type as PostType].example}`}
                                        className="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none"/>
                             </div>
 
