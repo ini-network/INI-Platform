@@ -150,6 +150,11 @@ useEffect(() => {
         setFormData((prev) => ({ ...prev, post_type: typesFor(s)[0] }));
         syncUrl(s === "nyc" ? "nyc" : cunyView === "board" ? "board" : null);
     };
+    // Main action color per side, so buttons match the header (indigo = CUNY, emerald = Metro-NYC)
+    const SIDE_BUTTON = {
+        cuny: "bg-indigo-600 hover:bg-indigo-700",
+        nyc: "bg-emerald-600 hover:bg-emerald-700",
+    };
     // Board text for each side. CUNY is about finding teammates, NYC is about sharing opportunities.
     const BOARD_COPY = {
         cuny: {
@@ -876,7 +881,7 @@ const toggleCard = (item: FeedItem, key: string) => {
 
                                 <button
                                     onClick={() => { if (!isLoggedIn) { setShowLoginPrompt(true); } else { setIsCreateOpen(true); } }}
-                                    className={`ml-auto bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-4 py-2 rounded-xl shadow-sm transition-all ${tourStep === 3 ? "relative z-[100] ring-4 ring-blue-400/50" : ""}`}>
+                                    className={`ml-auto ${SIDE_BUTTON[side]} text-white text-sm font-bold px-4 py-2 rounded-xl shadow-sm transition-all ${tourStep === 3 ? "relative z-[100] ring-4 ring-blue-400/50" : ""}`}>
                                     + Create Post
                                 </button>
 
@@ -938,7 +943,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                                                 {/* Same check as "+ Create Post": logged out users see the login prompt first */}
                                                 <div className="text-center">
                                                     <button onClick={() => { if (!isLoggedIn) { setShowLoginPrompt(true); } else { setIsCreateOpen(true); } }}
-                                                        className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl shadow-lg transition-all">
+                                                        className={`${SIDE_BUTTON[side]} text-white font-bold px-6 py-3 rounded-xl shadow-lg transition-all`}>
                                                         {BOARD_COPY[side].button}
                                                     </button>
                                                 </div>
@@ -1112,7 +1117,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                                     // Now disabled if they aren't linked OR if currently submitting
                                     disabled={isSubmitting || !currentUserContactId}
                                     className={`flex-[2] py-3 text-white font-bold rounded-xl transition-all ${
-                                        (isSubmitting || !currentUserContactId) ? "bg-slate-300 cursor-not-allowed" : "bg-blue-600 hover:bg-blue-700 shadow-md"
+                                        (isSubmitting || !currentUserContactId) ? "bg-slate-300 cursor-not-allowed" : `${SIDE_BUTTON[side]} shadow-md`
                                     }`}
                                 >
                                     {isSubmitting ? "Posting..." : !currentUserContactId ? "Profile Link Required" : "Publish to Hub"}
