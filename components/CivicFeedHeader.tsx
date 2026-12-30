@@ -3,14 +3,30 @@
 type Side = "cuny" | "nyc";
 type View = "feed" | "board";
 
-const SIDES = {
-  cuny: { title: "CUNY", line: "College events, research and teammates across campuses." },
-  nyc: { title: "NYC Civic", line: "City jobs, hackathons, volunteering and scholarships." },
+// Each side has its own color so users always know which one they're on
+const THEME = {
+  cuny: {
+    title: "CUNY Resources",
+    short: "CUNY",
+    line: "Events, research and teammates across CUNY campuses.",
+    text: "text-indigo-300",
+    glow: "bg-indigo-600",
+    activeTab: "shadow-[inset_0_-3px_0_#818cf8]",
+  },
+  nyc: {
+    title: "Metro-NYC Opportunities",
+    short: "Metro-NYC",
+    line: "City jobs, hackathons, volunteering and scholarships.",
+    text: "text-emerald-300",
+    glow: "bg-emerald-600",
+    activeTab: "shadow-[inset_0_-3px_0_#34d399]",
+  },
 };
 
-const CHIP = {
-  nyc: "bg-emerald-400/20 border-emerald-300/60 text-emerald-50 shadow-[0_0_12px_rgba(52,211,153,0.3)] hover:bg-emerald-400/30",
-  cuny: "bg-indigo-400/20 border-indigo-300/60 text-indigo-50 shadow-[0_0_12px_rgba(129,140,248,0.3)] hover:bg-indigo-400/30",
+// A short line under each tab so Feed and Board are easy to tell apart
+const VIEWS = {
+  feed: { name: "Feed", hint: "What's happening" },
+  board: { name: "Board", hint: "Post and team up" },
 };
 
 function Shine({ children }: { children: React.ReactNode }) {
@@ -31,44 +47,43 @@ export default function CivicFeedHeader({ side, view, showViews, onSwitch, onVie
   onSwitch: (side: Side) => void;
   onView: (view: View) => void;
 }) {
+  const theme = THEME[side];
   const other: Side = side === "cuny" ? "nyc" : "cuny";
 
   return (
     <div className="mb-8">
       <style>{`@keyframes cf-shine { from { left: -70%; } to { left: 140%; } }`}</style>
       <div className="relative overflow-hidden bg-slate-950 px-6 pt-12 pb-16 text-center">
-        <div className="absolute inset-0 pointer-events-none opacity-20">
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[220px] bg-indigo-600 rounded-full blur-[120px]" />
+        <div className="absolute inset-0 pointer-events-none opacity-25">
+          <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[220px] rounded-full blur-[120px] ${theme.glow}`} />
         </div>
         <div key={side} className="relative z-10">
-          <Shine>
-            <span className="text-sm font-bold text-indigo-300 uppercase tracking-widest">Civic Feed</span>
-          </Shine>
-          <div className="flex items-center justify-center gap-4 mt-2">
-            <Shine>
-              <h1 className="text-5xl md:text-6xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-emerald-400">
-                {SIDES[side].title}
-              </h1>
-            </Shine>
-            <button onClick={() => onSwitch(other)}
-              title={`Switch to ${SIDES[other].title}`}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-base font-bold transition-colors ${CHIP[other]}`}>
-              <span aria-hidden>⇄</span>
-              {other === "nyc" ? "NYC" : "CUNY"}
-            </button>
+          <div className="flex items-center justify-center gap-2">
+            <span className={`text-sm font-bold uppercase tracking-widest ${theme.text}`}>INI Civic Feed</span>
+            <span className="rounded-full border border-white/25 px-2 py-0.5 text-[11px] font-semibold text-slate-200">Beta</span>
           </div>
-          <p className="text-lg text-slate-400 mt-4">{SIDES[side].line}</p>
+          <Shine>
+            <h1 className={`mt-2 text-4xl md:text-6xl font-extrabold tracking-tight ${theme.text}`}>
+              {theme.title}
+            </h1>
+          </Shine>
+          <p className="text-lg text-slate-400 mt-4">{theme.line}</p>
+          <button onClick={() => onSwitch(other)}
+            className="mt-3 text-sm text-slate-400 underline underline-offset-4 hover:text-white transition-colors">
+            Switch to {THEME[other].short} →
+          </button>
         </div>
       </div>
 
       {showViews && (
-        <div className="relative flex justify-center -mt-7">
+        <div className="relative flex justify-center -mt-8">
           <div className="inline-flex bg-white border border-slate-300 rounded-xl overflow-hidden shadow-[0_8px_24px_rgba(15,23,42,0.18)]">
             {(["feed", "board"] as const).map((v) => (
               <button key={v}
                 onClick={() => onView(v)}
-                className={`px-10 py-3 text-base font-bold transition-colors ${view === v ? "bg-slate-900 text-white shadow-[inset_0_-3px_0_#818cf8]" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"}`}>
-                {v === "feed" ? "Feed" : "Board"}
+                className={`px-10 py-2.5 transition-colors ${view === v ? `bg-slate-900 text-white ${theme.activeTab}` : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"}`}>
+                <span className="block text-base font-bold">{VIEWS[v].name}</span>
+                <span className={`block text-xs ${view === v ? "text-slate-300" : "text-slate-400"}`}>{VIEWS[v].hint}</span>
               </button>
             ))}
           </div>
