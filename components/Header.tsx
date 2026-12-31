@@ -160,6 +160,13 @@ export default function Header() {
                                     >
                                         My Matches {!user && "🔒"}
                                     </Link> */}
+                                    <Link
+                                        href="/collab"
+                                        onClick={() => setIsDirectoryOpen(false)}
+                                        className={`block px-3.5 py-2.5 text-xs font-bold rounded-xl transition-colors ${pathname === "/collab" ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}
+                                    >
+                                        Civic Feed
+                                    </Link>
                                 </div>
                             )}
                         </div>
@@ -342,6 +349,9 @@ export default function Header() {
                             </Link>
                             <Link href={user ? "/explore" : "/login?redirectReason=auth_required&from=/explore"} onClick={() => setIsMobileMenuOpen(false)} className={`block px-4 py-3 rounded-xl text-sm font-bold transition-all ${pathname === "/explore" ? "bg-blue-50 text-blue-700 shadow-sm" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
                                 Network View {!user && "🔒"}
+                            </Link>
+                            <Link href="/collab" onClick={() => setIsMobileMenuOpen(false)} className={`block px-4 py-3 rounded-xl text-sm font-bold transition-all ${pathname === "/collab" ? "bg-blue-50 text-blue-700 shadow-sm" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
+                                Civic Feed
                             </Link>
                             <Link href={user ? "/matches" : "/login?redirectReason=auth_required&from=/matches"} onClick={() => setIsMobileMenuOpen(false)} className={`block px-4 py-3 rounded-xl text-sm font-bold transition-all ${pathname === "/matches" ? "bg-blue-50 text-blue-700 shadow-sm" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
                                 My Matches {!user && "🔒"}
