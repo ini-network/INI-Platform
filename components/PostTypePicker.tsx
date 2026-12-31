@@ -53,20 +53,23 @@ type Props = {
     type: PostType;
     focus: string;
     focusAreas: string[];
+    initialType?: PostType; // set when the post starts from an example
     onTypeChange: (type: PostType) => void;
     onFocusChange: (focus: string) => void;
-    onReady: (ready: boolean) => void; // true once every step is answered
+    onReady: (ready: boolean) => void; // true once every step is answered 
 };
 
-export default function PostTypePicker({ side, type, focus, focusAreas, onTypeChange, onFocusChange, onReady }: Props) {
+export default function PostTypePicker({ side, type, focus, focusAreas, initialType, onTypeChange, onFocusChange, onReady }: Props) {
     const intents: readonly Intent[] = INTENTS[side];
     const accent = ACCENT[side];
 
-    // Nothing is picked when the form opens, so only step 1 shows
-    const [intentKey, setIntentKey] = useState<string | null>(null);
-    const [typePicked, setTypePicked] = useState(false);
+    // From an example, steps 1 and 2 are already answered and the picker opens on focus area.
+    // Otherwise nothing is picked and only step 1 shows.
+    const startIntent = initialType ? intents.find((i) => i.types.includes(initialType)) : undefined;
+    const [intentKey, setIntentKey] = useState<string | null>(startIntent?.key ?? null);
+    const [typePicked, setTypePicked] = useState(!!startIntent);
     const [focusPicked, setFocusPicked] = useState(false);
-    const [open, setOpen] = useState(0); // 0 intent, 1 type, 2 focus, 3 all closed
+    const [open, setOpen] = useState(startIntent ? 2 : 0); // 0 intent, 1 type, 2 focus, 3 all closed
 
     useEffect(() => { onReady(false); }, [onReady]);
 
