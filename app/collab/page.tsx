@@ -12,6 +12,7 @@ import CivicFeedIntro from "@/components/CivicFeedIntro";
 import CivicFeedHeader from "@/components/CivicFeedHeader";
 import {INTENTS, POST_TYPES, type PostType, TypeTag, typesFor} from "@/lib/postTypes";
 import PostTypePicker from "@/components/PostTypePicker";
+import ExampleDeck from "@/components/ExampleDeck";
 import BoardCard from "@/components/BoardCard";
 import PostModal from "@/components/PostModal";
 import FeedItemModal from "@/components/FeedItemModal";
@@ -129,6 +130,7 @@ const [filtersOpen, setFiltersOpen] = useState(false);
 const openPost = allPosts.find((p) => p.id === openPostId);
 const [postLimitMsg, setPostLimitMsg] = useState("");  // message shown inside the Create Post form
 const [pickerReady, setPickerReady] = useState(false); // true once intent, type and focus are picked
+const [startType, setStartType] = useState<PostType | undefined>();
 
 // Keep where you are in the URL (?tab=nyc or ?tab=board) so a refresh or a shared link lands there
 const syncUrl = (tab: string | null) => {
@@ -161,13 +163,13 @@ useEffect(() => {
     const BOARD_COPY = {
         cuny: {
             title: "Working on something?",
-            pitch: "Your next teammate is at another CUNY campus. Pick an area and tell them what you're building.",
-            button: "Team up",
+            pitch: "Your next teammate is at another CUNY campus. Here's what a good post looks like.",
+            button: "+ Create a post",
         },
         nyc: {
             title: "Know about an opportunity?",
-            pitch: "Share a hackathon, internship, or volunteer spot with other New Yorkers. Pick an area to start.",
-            button: "Share it",
+            pitch: "Share a hackathon, internship, or volunteer spot with other New Yorkers. Here's what a good post looks like.",
+            button: "+ Share an opportunity",
         },
     };
 
@@ -352,7 +354,7 @@ const toggleCard = (item: FeedItem, key: string) => {
     const uniqueFocusAreas = Object.keys(INTEREST_BUCKETS);
 
     const [currentUserContactId, setCurrentUserContactId] = useState<string | null>(null);
-    const [myProfile, setMyProfile] = useState<{ name: string; role_title: string | null; campus: string | null } | null>(null);
+    const [myProfile, setMyProfile] = useState<{ name: string; role_title: string | null; campus: string | null;email_contact: string | null} | null>(null);
 
     const [isLoggedIn, setIsLoggedIn] = useState(false);
     // The CUNY side (feed and Board) is only for people signed in with a CUNY email
@@ -448,7 +450,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                         // Load the profile so the post form can show who is posting and prefill the campus
                         const { data: profile } = await supabase
                             .from('contacts')
-                            .select('name, role_title, campus')
+                            .select('name, role_title, campus, email_contact')
                             .eq('id', userData.linked_contact_id)
                             .single();
                         if (profile) setMyProfile(profile);
@@ -521,6 +523,16 @@ const toggleCard = (item: FeedItem, key: string) => {
         setFormData({ ...formData, focus_area: focus });
         setIsCreateOpen(true);
     };
+    // Start a post from an example: Create Post opens with that type already picked
+    const openFromExample = (type: PostType) => {
+        if (!isLoggedIn) { setShowLoginPrompt(true); return; }
+        setStartType(type);
+        setFormData((prev) => ({ ...prev, post_type: type }));
+        setIsCreateOpen(true);
+    };
+
+    // Any other way of opening Create Post starts from step 1
+    useEffect(() => { if (!isCreateOpen) setStartType(undefined); }, [isCreateOpen]);
 
     // --- CREATE POST LOGIC ---
     const handleCreatePost = async (e: React.FormEvent) => {
@@ -657,7 +669,28 @@ const toggleCard = (item: FeedItem, key: string) => {
                     showViews={side === "nyc" || isCuny}
                     onSwitch={changeSide}
                     onView={changeCunyView}
-                />
+                >
+                    {/* Empty Board: the pitch and example posts live in the dark band, as one piece */}
+                    {cunyView === "board" && (side === "nyc" || isCuny) && !isLoading && posts.length === 0 && (
+                        <>
+                            <div className="text-center">
+                                <h3 className="text-2xl font-extrabold tracking-tight text-white">{BOARD_COPY[side].title}</h3>
+                                <p className="mt-1 text-sm text-slate-400">{BOARD_COPY[side].pitch}</p>
+                            </div>
+                            <div className="mt-6">
+                                <ExampleDeck key={side} side={side} onUse={openFromExample} />
+                            </div>
+                            {/* One main action, under the examples. Logged out users see the login prompt first. */}
+                            <div className="mt-6 flex justify-center">
+                                <button onClick={() => { if (!isLoggedIn) { setShowLoginPrompt(true); } else { setIsCreateOpen(true); } }}
+                                    className={`rounded-xl bg-white px-6 py-3 text-sm font-bold text-slate-900 shadow-lg transition-colors hover:text-white ${side === "nyc" ? "hover:bg-emerald-600" : "hover:bg-indigo-600"}`}>
+                                    {BOARD_COPY[side].button}
+                                </button>
+                            </div>
+                        </>
+                    )}
+                </CivicFeedHeader>
+
                 <div className="max-w-7xl mx-auto px-8 pb-8">
                     {/* NYC side: city jobs and internships, open to everyone */}
                     {side === "nyc" && cunyView === "feed" && <NycFeed />}
@@ -752,14 +785,17 @@ const toggleCard = (item: FeedItem, key: string) => {
                                                     ))}
                                                 </div>
 
-                                                <div className="flex justify-between items-center pt-3 border-t border-slate-100">
-                                                    <button onClick={() => { setPickedCampuses([]); setPickedTypes([]); setFeedFilter("All"); setVisibleCount(20); }}
-                                                        className="text-slate-500 hover:text-slate-800">
-                                                        Clear
-                                                    </button>
-                                                    <button onClick={() => setFeedFiltersOpen(false)}
-                                                        className="bg-slate-900 text-white font-bold px-4 py-1.5 rounded-lg hover:bg-slate-800">
-                                                        Done
+                                                {/* Thin side-color bar so you know which board you're posting to */}
+                                                <div className={`h-1 ${side === "nyc" ? "bg-emerald-600" : "bg-indigo-600"}`} />
+                                                <div className="flex justify-between items-center p-6 border-b border-slate-100 bg-slate-50">
+                                                    <div className="flex items-center gap-3">
+                                                        <h2 className="text-xl font-bold text-slate-800">Create a Post</h2>
+                                                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${side === "nyc" ? "bg-emerald-50 text-emerald-700" : "bg-indigo-50 text-indigo-700"}`}>
+                                                            {side === "nyc" ? "Metro-NYC Civic Board" : "CUNY Collab Board"}
+                                                        </span>
+                                                    </div>
+                                                    <button onClick={() => setIsCreateOpen(false)}
+                                                        className="text-slate-400 hover:text-slate-700 font-bold">✕ Close
                                                     </button>
                                                 </div>
                                             </div>
@@ -881,11 +917,14 @@ const toggleCard = (item: FeedItem, key: string) => {
                                     </>
                                 )}
 
+                            {/* Hidden on an empty Board, which has its own button in the header */}
+                            {(posts.length > 0 || tourStep === 3) && (
                                 <button
                                     onClick={() => { if (!isLoggedIn) { setShowLoginPrompt(true); } else { setIsCreateOpen(true); } }}
                                     className={`ml-auto ${SIDE_BUTTON[side]} text-white text-sm font-bold px-4 py-2 rounded-xl shadow-sm transition-all ${tourStep === 3 ? "relative z-[100] ring-4 ring-blue-400/50" : ""}`}>
                                     + Create Post
                                 </button>
+                                )}
 
                                 {tourStep === 1 && (
                                     <div className="absolute top-full left-0 mt-4 bg-white rounded-xl shadow-xl p-5 w-80 z-[101] animate-in fade-in slide-in-from-top-4 border border-blue-100">
@@ -923,33 +962,8 @@ const toggleCard = (item: FeedItem, key: string) => {
                         </div>
                             ) : displayedPosts.length === 0 ? (
                                 posts.length === 0 ? (
-                                            /* Board is empty: show the areas people can post about (like YC's Requests for Startups), then the invite */
-                                            <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm">
-                                                <div className="text-center mb-8">
-                                                    <h3 className="text-xl font-bold text-slate-800 mb-2">{BOARD_COPY[side].title}</h3>
-                                                    <p className="inline-block text-sm font-bold text-blue-700 bg-blue-50 border border-blue-100 px-4 py-2 rounded-full">{BOARD_COPY[side].pitch}</p>
-                                                </div>
-
-
-                                                {/* One card per area from lib/taxonomy.ts. The line under it is the first few topics of that area. */}
-                                                <div className="grid sm:grid-cols-2 gap-3 mb-8">
-                                                    {uniqueFocusAreas.map((focus) => (
-                                                        <button key={focus} onClick={() => openCreateWith(focus)}
-                                                            className="text-left p-4 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50 transition-colors">
-                                                            <div className="font-semibold text-slate-800">{focus}</div>
-                                                            <div className="text-sm text-slate-500 mt-1">{INTEREST_BUCKETS[focus].slice(0, 3).join(" · ")}</div>
-                                                        </button>
-                                                    ))}
-                                                </div>
-
-                                                {/* Same check as "+ Create Post": logged out users see the login prompt first */}
-                                                <div className="text-center">
-                                                    <button onClick={() => { if (!isLoggedIn) { setShowLoginPrompt(true); } else { setIsCreateOpen(true); } }}
-                                                        className={`${SIDE_BUTTON[side]} text-white font-bold px-6 py-3 rounded-xl shadow-lg transition-all`}>
-                                                        {BOARD_COPY[side].button}
-                                                    </button>
-                                                </div>
-                                            </div>
+                                            /* Board is empty: shown inside CivicFeedHeader instead */
+                                            null
                                 ) : (
         /* There are posts, but none match the filters */
         <div className="text-center p-12 bg-white rounded-3xl border border-slate-200 shadow-sm">
@@ -1036,6 +1050,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                                     type={formData.post_type as PostType}
                                     focus={formData.focus_area}
                                     focusAreas={uniqueFocusAreas}
+                                    initialType={startType}
                                     onTypeChange={(t) => setFormData((prev) => ({ ...prev, post_type: t }))}
                                     onFocusChange={(f) => setFormData((prev) => ({ ...prev, focus_area: f }))}
                                     onReady={setPickerReady}
@@ -1051,8 +1066,8 @@ const toggleCard = (item: FeedItem, key: string) => {
                             <div>
                                 <label className="block text-xs font-bold text-slate-700 mb-1">Details & Context</label>
                                 <textarea required value={formData.description}
-                                          onChange={e => setFormData({...formData, description: e.target.value})}
-                                          rows={4}
+                                        onChange={e => setFormData({...formData, description: e.target.value})}
+                                         rows={4}
                                           placeholder="Describe exactly what you are looking for or providing..."
                                           className="w-full border border-slate-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-none"/>
                             </div>
@@ -1078,6 +1093,28 @@ const toggleCard = (item: FeedItem, key: string) => {
                                     </select>
                                 </div>
                             </div>
+                                {/* Contact: the email "Express interest" uses, read from the profile */}
+                                {myProfile && (
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 mb-1">How people reach you</label>
+                                        {myProfile.email_contact ? (
+                                            <div className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5">
+                                                <div className="flex-1 min-w-0">
+                                                    <a href={`mailto:${myProfile.email_contact}`} className="block truncate text-sm font-medium text-slate-800 hover:underline">
+                                                        {myProfile.email_contact}
+                                                    </a>
+                                                    <p className="text-xs text-slate-500">From your profile. &quot;Express interest&quot; opens an email to this address.</p>
+                                                </div>
+                                                <Link href="/profile" className="text-xs text-slate-500 underline hover:text-slate-800">Edit profile</Link>
+                                            </div>
+                                        ) : (
+                                            <div className="flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5">
+                                                <p className="flex-1 text-sm text-amber-800">No contact email on your profile, so people can&#39;t reach you yet.</p>
+                                                <Link href="/profile" className="text-xs font-bold text-amber-800 underline">Add email</Link>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                                 {/* Shown when the database rate limit blocks a new post */}
                                 {postLimitMsg && (
                                     <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -1106,18 +1143,30 @@ const toggleCard = (item: FeedItem, key: string) => {
                                 </button>
                                 </div>
                             </div>
-                            {/* Live preview: updates as you type */}
+                                                        {/* Live preview: the same card the Board shows, updating as you type */}
+                                                        {/* Live preview: the same card the Board shows, updating as you type */}
                             {myProfile && (
                                 <div>
-                                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Preview</p>
-                                    <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50">
-                                        <div className="flex items-center gap-2 mb-2">
-                                            <TypeTag type={formData.post_type as PostType} />
-                                            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded">{formData.focus_area}</span>
-                                        </div>
-                                        <h4 className="font-bold text-slate-900">{formData.title || "Your headline"}</h4>
-                                        <p className="text-sm text-slate-600 mt-1 whitespace-pre-wrap line-clamp-3">{formData.description || "Your details will show here."}</p>
-                                        <p className="text-xs text-slate-500 mt-3">{myProfile.name} · 📍 {formData.campus || myProfile.campus || "NYC"}</p>
+                                    <p className="mb-2 flex justify-between text-xs font-bold uppercase tracking-wider text-slate-400">
+                                        Preview <span className="font-medium normal-case tracking-normal">How it shows on the Board</span>
+                                    </p>
+                                    <div className="min-h-[330px]">
+                                        <BoardCard
+                                            post={{
+                                                post_type: formData.post_type as PostType,
+                                                title: formData.title || "Your headline",
+                                                description: formData.description || "Your details will show here.",
+                                                focus_area: formData.focus_area,
+                                                campus: formData.campus || myProfile.campus,
+                                                side,
+                                            }}
+                                            footer={
+                                                <>
+                                                    <span className="truncate">Posted by <b className="font-bold text-slate-900">{myProfile.name}</b></span>
+                                                    <span className="shrink-0">{formData.duration_days} days</span>
+                                                </>
+                                            }
+                                        />
                                     </div>
                                 </div>
                             )}
