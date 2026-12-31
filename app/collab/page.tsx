@@ -744,17 +744,6 @@ const toggleCard = (item: FeedItem, key: string) => {
 
                                         {feedFiltersOpen && (
                                             <div className="absolute left-0 mt-2 w-80 z-30 bg-white border border-slate-200 rounded-2xl shadow-xl p-4 text-sm">
-                                                <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Show</p>
-                                                <div className="flex gap-2 mb-4">
-                                                    {(["All", "Events", "Research"] as const).map((chip) => (
-                                                        <button key={chip}
-                                                            onClick={() => { setFeedFilter(chip); setVisibleCount(20); }}
-                                                            className={`px-3 py-1 rounded-full font-bold transition-all ${feedFilter === chip ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-500 hover:text-slate-700"}`}>
-                                                            {chip}
-                                                        </button>
-                                                    ))}
-                                                </div>
-
                                                 <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">College</p>
                                                 <div className="space-y-1 mb-4 max-h-40 overflow-y-auto">
                                                     {Object.entries(campusCounts).sort((a, b) => b[1] - a[1]).map(([campus, count]) => (
