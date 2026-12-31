@@ -128,6 +128,7 @@ const [openPostId, setOpenPostId] = useState<string | null>(null);
 const [filtersOpen, setFiltersOpen] = useState(false);
 const openPost = allPosts.find((p) => p.id === openPostId);
 const [postLimitMsg, setPostLimitMsg] = useState("");  // message shown inside the Create Post form
+const [pickerReady, setPickerReady] = useState(false); // true once intent, type and focus are picked
 
 // Keep where you are in the URL (?tab=nyc or ?tab=board) so a refresh or a shared link lands there
 const syncUrl = (tab: string | null) => {
@@ -1028,41 +1029,17 @@ const toggleCard = (item: FeedItem, key: string) => {
                                 </p>
                             )}
 
-                                                        {/* Steps 1 and 2: intent, then type */}
-                            <PostTypePicker
+                                {/* Steps 1 and 2: intent, then type */}
+                                <PostTypePicker
+                                    key={side}
                                     side={side}
-                                value={formData.post_type as PostType}
-                                onChange={(t) => setFormData({ ...formData, post_type: t })}
-                            />
-
-                            {/* Step 3: focus area as chips, colored by side */}
-                            <div>
-                                <p className="text-sm font-semibold text-slate-800 mb-2">
-                                    <span className="text-slate-400 mr-1">3</span> Focus area
-                                </p>
-                                <div className="flex flex-wrap gap-2">
-                                    {uniqueFocusAreas.map((f) => {
-                                        const active = formData.focus_area === f;
-                                        const activeStyle = side === "nyc"
-                                            ? "border-2 border-emerald-500 bg-emerald-50 text-emerald-900 font-medium"
-                                            : "border-2 border-indigo-500 bg-indigo-50 text-indigo-900 font-medium";
-                                        return (
-                                            <button
-                                                key={f}
-                                                type="button"
-                                                aria-pressed={active}
-                                                onClick={() => setFormData({ ...formData, focus_area: f })}
-                                                className={`rounded-full px-3 py-1.5 text-sm transition ${
-                                                    active ? activeStyle : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                                                }`}
-                                            >
-                                                {f}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-
+                                    type={formData.post_type as PostType}
+                                    focus={formData.focus_area}
+                                    focusAreas={uniqueFocusAreas}
+                                    onTypeChange={(t) => setFormData((prev) => ({ ...prev, post_type: t }))}
+                                    onFocusChange={(f) => setFormData((prev) => ({ ...prev, focus_area: f }))}
+                                    onReady={setPickerReady}
+                                />
                             <div>
                                 <label className="block text-xs font-bold text-slate-700 mb-1">Headline</label>
                                 <input required value={formData.title}
@@ -1121,12 +1098,11 @@ const toggleCard = (item: FeedItem, key: string) => {
                                 <button
                                     type="submit"
                                     // Now disabled if they aren't linked OR if currently submitting
-                                    disabled={isSubmitting || !currentUserContactId}
-                                    className={`flex-[2] py-3 text-white font-bold rounded-xl transition-all ${
-                                        (isSubmitting || !currentUserContactId) ? "bg-slate-300 cursor-not-allowed" : `${SIDE_BUTTON[side]} shadow-md`
-                                    }`}
-                                >
-                                    {isSubmitting ? "Posting..." : !currentUserContactId ? "Profile Link Required" : "Publish to Hub"}
+                                        disabled={isSubmitting || !currentUserContactId || !pickerReady}
+                                        className={`flex-[2] py-3 text-white font-bold rounded-xl transition-all ${(isSubmitting || !currentUserContactId || !pickerReady) ? "bg-slate-300 cursor-not-allowed" : `${SIDE_BUTTON[side]} shadow-md`
+                                            }`}
+                                    >
+                                        {isSubmitting ? "Posting..." : !currentUserContactId ? "Profile Link Required" : !pickerReady ? "Answer the steps above" : "Publish to Civic Board"}
                                 </button>
                                 </div>
                             </div>
