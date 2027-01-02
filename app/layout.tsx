@@ -12,6 +12,9 @@ import "./map-styles/design-system.css";
 import "./map-styles/redesign.css";
 import { NewsModalHost } from "@/components/map-feature/news/news-modal-host";
 
+// Copilot chatbot is off until its Gemini model and key are updated. Set to true to bring it back.
+const SHOW_COPILOT = false;
+
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -54,7 +57,7 @@ export default function RootLayout({
         {/* Keep the fixed Copilot launcher off phone-sized map pages, where it
             overlaps the bottom sheet and Mapbox attribution. Desktop map and all
             other pages retain it. */}
-        {!isLoginPage &&
+        { SHOW_COPILOT && !isLoginPage &&
           (pathname.startsWith("/map") ? (
             <div className="cs-map-copilot">
               <Copilot />
