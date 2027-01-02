@@ -860,7 +860,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                                         value={boardSearch}
                                         onChange={(e) => setBoardSearch(e.target.value)}
                                         placeholder="Search the board"
-                                        className="flex-1 max-w-sm border border-slate-200 rounded-xl px-4 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="min-w-0 flex-1 max-w-sm border border-slate-200 rounded-xl px-4 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                                     />
 
                                         {/* One Filters button: type and focus area live in a small panel */}
@@ -923,7 +923,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                             {(posts.length > 0 || tourStep === 3) && (
                                 <button
                                     onClick={() => { if (!isLoggedIn) { setShowLoginPrompt(true); } else { setIsCreateOpen(true); } }}
-                                    className={`ml-auto ${SIDE_BUTTON[side]} text-white text-sm font-bold px-4 py-2 rounded-xl shadow-sm transition-all ${tourStep === 3 ? "relative z-[100] ring-4 ring-blue-400/50" : ""}`}>
+                                    className={`ml-auto shrink-0 whitespace-nowrap ${SIDE_BUTTON[side]} text-white text-sm font-bold px-4 py-2 rounded-xl shadow-sm transition-all ${tourStep === 3 ? "relative z-[100] ring-4 ring-blue-400/50" : ""}`}>
                                     + Create Post
                                 </button>
                                 )}
@@ -1014,7 +1014,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                             </button>
                         </div>
 
-                        <form onSubmit={handleCreatePost} className="p-6 md:p-8 grid md:grid-cols-[1fr_320px] gap-8 max-h-[75vh] overflow-y-auto">
+                        <form onSubmit={handleCreatePost} className="p-6 md:p-8 grid grid-cols-1 md:grid-cols-[1fr_320px] gap-8 max-h-[75vh] overflow-y-auto">
 
                             {/* LEFT: the form fields */}
                             <div className="space-y-6">
@@ -1145,8 +1145,7 @@ const toggleCard = (item: FeedItem, key: string) => {
                                 </button>
                                 </div>
                             </div>
-                                                        {/* Live preview: the same card the Board shows, updating as you type */}
-                                                        {/* Live preview: the same card the Board shows, updating as you type */}
+                            {/* Live preview: the same card the Board shows, updating as you type */}
                             {myProfile && (
                                 <div>
                                     <p className="mb-2 flex justify-between text-xs font-bold uppercase tracking-wider text-slate-400">
