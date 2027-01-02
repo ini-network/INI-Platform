@@ -16,6 +16,7 @@ import ExampleDeck from "@/components/ExampleDeck";
 import BoardCard from "@/components/BoardCard";
 import PostModal from "@/components/PostModal";
 import FeedItemModal from "@/components/FeedItemModal";
+import { campusLogo } from "@/lib/campuses";
 // --- INTERFACES ---
 
 /**
@@ -303,6 +304,7 @@ const toggleCard = (item: FeedItem, key: string) => {
     const renderCard = (item: FeedItem) => {
         const key = `${item.source}-${item.id}`;
         const d = new Date(item.date);
+        const logo = campusLogo(item.campus); // null when the campus has no sharp logo yet
 
         return (
             <button key={key}
@@ -316,9 +318,16 @@ const toggleCard = (item: FeedItem, key: string) => {
                             <div className="text-lg font-bold text-blue-900 leading-none">{d.getDate()}</div>
                         </div>
                     ) : (
-                        <div className="w-12 h-12 shrink-0 rounded-full bg-violet-50 flex items-center justify-center text-sm font-bold text-violet-800">
-                            {item.campus.split(" ").map((w) => w[0]).join("").slice(0, 2)}
-                        </div>
+                            logo ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={logo} alt="" className="h-12 w-12 shrink-0 rounded-xl border border-slate-100 bg-white object-contain p-1.5" />
+                            ) : (
+                                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">
+                                        <path d="M3 21h18" /><path d="M5 21V8l7-4 7 4v13" /><path d="M9 21v-6h6v6" />
+                                    </svg>
+                                </div>
+                            )
                     )}
                     <div className="min-w-0">
                         <h3 className="font-semibold text-slate-900 leading-snug line-clamp-2">{item.title}</h3>
@@ -326,7 +335,11 @@ const toggleCard = (item: FeedItem, key: string) => {
                     </div>
                 </div>
                 <div className="mt-auto pt-2 border-t border-slate-100 flex justify-between gap-3 text-xs text-slate-400">
-                    <span className="truncate">{item.campus}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {logo && <img src={logo} alt="" className="h-4 w-4 shrink-0 rounded object-contain" />}
+                        <span className="truncate">{item.campus}</span>
+                    </span>
                     <span className="shrink-0">{item.source === "Events" ? "Event" : "Research"}</span>
                 </div>
             </button>

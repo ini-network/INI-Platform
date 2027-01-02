@@ -1,16 +1,22 @@
 {
-  "bmcc": "/campuses/bmcc.png",
   "baruch": "/campuses/baruch.png",
   "bcc": "/campuses/bcc.jpg",
+  "bmcc": "/campuses/bmcc.png",
+  "brooklyn": "/campuses/brooklyn.png",
+  "ccny": "/campuses/ccny.png",
+  "csi": "/campuses/csi.png",
   "guttman": "/campuses/guttman.png",
+  "hostos": "/campuses/hostos.png",
+  "hunter": "/campuses/hunter.jpg",
+  "jjay": "/campuses/jjay.png",
+  "journalism": "/campuses/journalism.png",
   "laguardia": "/campuses/laguardia.png",
+  "law": "/campuses/law.jpg",
+  "macaulay": "/campuses/macaulay.png",
   "mec": "/campuses/mec.png",
   "qc": "/campuses/qc.jpg",
   "qcc": "/campuses/qcc.png",
-  "york": "/campuses/york.png",
-  "journalism": "/campuses/journalism.png",
-  "law": "/campuses/law.jpg",
   "sph": "/campuses/sph.png",
   "sps": "/campuses/sps.png",
-  "macaulay": "/campuses/macaulay.png"
+  "york": "/campuses/york.png"
 }
