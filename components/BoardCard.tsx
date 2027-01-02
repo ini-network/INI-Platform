@@ -1,5 +1,7 @@
 "use client";
 import { POST_TYPES, type PostType } from "@/lib/postTypes";
+import { useState } from "react";
+import { campusLogo } from "@/lib/campuses";
 
 // Only the fields the card shows. Full Board posts have more, and can be passed as they are.
 export type BoardCardPost = {
@@ -24,6 +26,8 @@ export default function BoardCard({ post, onOpen, footer }: {
     footer?: React.ReactNode;
 }) {
     const campus = post.campus || post.author?.campus || "NYC";
+    const logo = campusLogo(campus);
+    const [logoFailed, setLogoFailed] = useState(false); // falls back to the building icon
     const focusColor = post.side === "nyc" ? "bg-emerald-50 text-emerald-800" : "bg-indigo-50 text-indigo-800";
 
     return (
@@ -38,11 +42,17 @@ export default function BoardCard({ post, onOpen, footer }: {
         >
             {/* Who: campus (photo goes in the square later) and the type */}
             <div className="flex items-center gap-2.5 px-[18px] pt-4">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]" aria-hidden="true">
-                        <path d="M3 21h18" /><path d="M5 21V8l7-4 7 4v13" /><path d="M9 21v-6h6v6" />
-                    </svg>
-                </div>
+                {logo && !logoFailed ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={logo} alt="" onError={() => setLogoFailed(true)}
+                        className="h-9 w-9 shrink-0 rounded-xl border border-slate-100 bg-white object-contain p-1" />
+                ) : (
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]" aria-hidden="true">
+                            <path d="M3 21h18" /><path d="M5 21V8l7-4 7 4v13" /><path d="M9 21v-6h6v6" />
+                        </svg>
+                    </div>
+                )}
                 <div className="min-w-0">
                     <p className="truncate text-[13px] font-bold leading-tight">{campus}</p>
                     <p className="mt-0.5 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
